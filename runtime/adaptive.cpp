@@ -114,6 +114,14 @@ namespace
         }
         if (steps.empty())
             for (uint32_t rate = frame_rate::Limit(); rate >= 30; rate /= 2) steps.push_back(rate);
+#if defined(AW_TITLE) && defined(MW2_ANDROID)
+        // Advanced Warfare is not held to 30. The step is taken where a
+        // device makes 30 to 33 frames a second, and the hold then costs it
+        // four or five of them: a frame of 34 ms waits for the third blank,
+        // and the chip idles between. A Redmi Note 8 in Induction's street
+        // under attack: 24 frames a second held to 30, 28 to 30 not held.
+        while (steps.size() > 1 && steps.back() <= 30) steps.pop_back();
+#endif
         return steps;
     }
 

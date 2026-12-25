@@ -201,6 +201,7 @@
         <item>与主机一致</item>
         <item>降低</item>
         <item>低</item>
+        <item>极低</item>
     </string-array>
     <string name="detail_hint">士兵、载具和物件随距离变远多快切换为简化模型：“降低”为主机距离的一半，“低”为四分之一。在视野中物体较多的地方会更流畅。不会让任何东西更早消失，也不会影响对局中的其他玩家。</string>
     <string name="prefer_60">将显示锁定为 60 FPS（硬件锁定）</string>

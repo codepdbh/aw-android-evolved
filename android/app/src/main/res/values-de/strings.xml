@@ -201,6 +201,7 @@
         <item>Wie auf der Konsole</item>
         <item>Reduziert</item>
         <item>Niedrig</item>
+        <item>Sehr niedrig</item>
     </string-array>
     <string name="detail_hint">Wie früh Soldaten, Fahrzeuge und Objekte mit zunehmender Entfernung zu einfacheren Modellen wechseln: Reduziert bei halber Konsolendistanz, Niedrig bei einem Viertel. Schneller überall dort, wo viele davon im Bild sind. Nichts verschwindet früher, und für die anderen Spieler im Match ändert sich nichts.</string>
     <string name="prefer_60">Anzeige auf 60 FPS festlegen (Hardware-Sperre)</string>

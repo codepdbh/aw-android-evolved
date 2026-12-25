@@ -235,6 +235,10 @@ namespace vk::renderer::detail
             scene.pixels = double(pixels) / 100.0;
         if (const uint64_t room = diag::Number("MW2_SCENE_ROOM"); room && room <= 100)
             scene.room = double(room) / 100.0;
+        // MW2_SCENE_LEAST=<percent>: how small the scene may be drawn, 58 unless
+        // said; 50 lets it take one step more.
+        if (const uint64_t least = env::Number("MW2_SCENE_LEAST"); least && least < 58)
+            scene.last = State::Scene::kLevels - 1;
         Draw(0);
         if (fixed)
         {
@@ -248,8 +252,8 @@ namespace vk::renderer::detail
         LOGI("renderer: the %ux%u scene is drawn smaller while the graphics chip is late, down to %ux%u%s;"
              " MW2_SCENE_DYNAMIC=0 keeps its size",
              scene.width, scene.height,
-             uint32_t(std::lround(float(scene.width) * State::Scene::kShares[State::Scene::kLevels - 1] / 2.0f)) * 2,
-             uint32_t(std::lround(float(scene.height) * State::Scene::kShares[State::Scene::kLevels - 1] / 2.0f)) * 2,
+             uint32_t(std::lround(float(scene.width) * State::Scene::kShares[scene.last] / 2.0f)) * 2,
+             uint32_t(std::lround(float(scene.height) * State::Scene::kShares[scene.last] / 2.0f)) * 2,
              scene.stepping ? "" : " (MW2_SCENE_SHARE says when instead)");
         // MW2_SCENE_TEXTURE_LOD=<percent>: the scene's textures sampled that
         // share of the way from the mip the drawn part takes to the one the
@@ -264,8 +268,8 @@ namespace vk::renderer::detail
                 LOGI("renderer: the scene's textures are sampled %llu%% of the way to the whole scene's mip while it"
                      " is drawn smaller (MW2_SCENE_TEXTURE_LOD): %.2f of a level finer at %.0f%% of its width",
                      (unsigned long long)lod, -double(g.sceneLodShare) * std::log2(double(
-                                                   State::Scene::kShares[State::Scene::kLevels - 1])),
-                     double(State::Scene::kShares[State::Scene::kLevels - 1]) * 100.0);
+                                                   State::Scene::kShares[scene.last])),
+                     double(State::Scene::kShares[scene.last]) * 100.0);
             }
             else
                 LOGW("renderer: MW2_SCENE_TEXTURE_LOD does nothing here: the pixel shaders do not read their"
@@ -357,7 +361,12 @@ namespace vk::renderer::detail
 #ifdef MW2_ANDROID
         atFull *= android::perf::AdrenoClockShare();
 #endif
-        const uint32_t last = State::Scene::kLevels - 1;
+        // The step under 58% (MW2_SCENE_LEAST) is for holding 30 frames a
+        // second alone: taken while they come slower, given back once the
+        // step above would keep them.
+        constexpr double kThirty = 32e6;
+        constexpr uint32_t kLeast = State::Scene::kLevels - 1;
+        const uint32_t last = scene.last == kLeast && window.periodNs <= kThirty ? kLeast - 1 : scene.last;
         if ((taken > 0.97 * given || atFull > 0.90 * given) && scene.level < last)
         {
             // The sun's shadows before the scene's pixels, where they are the
@@ -399,7 +408,8 @@ namespace vk::renderer::detail
             return;
         }
         // The step above, by what its pixels would add to the chip's time.
-        scene.calm = Above(atFull, scene.level) < scene.room * given ? scene.calm + 1 : 0;
+        const double room = scene.level == kLeast ? 0.9 * std::max(given, kThirty) : scene.room * given;
+        scene.calm = Above(atFull, scene.level) < room ? scene.calm + 1 : 0;
         if (scene.calm >= kCalm << scene.upFails)
         {
             const uint32_t was = scene.level;

@@ -380,6 +380,13 @@ bool vk::pipeline::CreateDevice(void* physicalDevice, uint32_t family,
     {
         if (supported.samplerAnisotropy) g.maxAnisotropy = physicalProperties.limits.maxSamplerAnisotropy;
         else NoteFallback("no anisotropic filtering");
+        // MW2_ANISOTROPY_MOST=<1 to 16>: no sampler filters more than that,
+        // whatever the title asks; 1 is none.
+        if (const uint64_t most = env::Number("MW2_ANISOTROPY_MOST"); most && float(most) < g.maxAnisotropy)
+        {
+            g.maxAnisotropy = float(most);
+            LOGI("vulkan: textures are filtered at %llu:1 at most (MW2_ANISOTROPY_MOST)", (unsigned long long)most);
+        }
         // NVIDIA allows 4000 samplers in all, fewer than the set's slots; the
         // backdrop makes one of its own.
         g.samplers = std::min<uint32_t>(bindings::kSamplerCount,

@@ -294,7 +294,7 @@ void android::perf::ApplyMemoryDefaults()
     // levers against them were the Switch's alone (system_switch.cpp says what
     // each is). Measured on an Adreno 610 (Redmi Note 8, Turnip) in the drop
     // pod of Induction, 25 December 2026, the scene at 58% of 832x480 either
-    // way, with the light post effects and the detail bias of 4 below: 60 ms
+    // way, with the light post effects and a detail bias of 4: 60 ms
     // of the chip a frame and 16 fps without, 38 ms and 24 fps with. The post
     // composite at the scene's size was most of it (14.1 ms to 5.4), then the
     // draws outside the view (790,000 triangles a frame to 460,000) and the
@@ -312,7 +312,16 @@ void android::perf::ApplyMemoryDefaults()
     if (totalMB <= 6000)
     {
         setenv("MW2_POST", "light", 0);
-        setenv("MW2_LOD_BIAS", "4", 0);
+        setenv("MW2_LOD_BIAS", "8", 0);
+        // One step smaller than 58% while 30 frames a second do not hold.
+        setenv("MW2_SCENE_LEAST", "50", 0);
+        // The twenty textures the title rewrites a frame, read together by the
+        // reader threads at a segment's end as on the Switch, not one by one
+        // on the renderer's thread where each is first bound: 12 ms of that
+        // thread's 31 a frame went on them on the Redmi Note 8, 3 to 5 so. The
+        // price is texture_cache.cpp's: now and then a frame of the drop pod
+        // with the screens over its window missing.
+        setenv("MW2_TEXTURES_AT_BIND", "0", 0);
     }
 #endif
 

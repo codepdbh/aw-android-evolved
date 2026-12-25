@@ -201,6 +201,7 @@
         <item>Come su console</item>
         <item>Ridotto</item>
         <item>Basso</item>
+        <item>Molto basso</item>
     </string-array>
     <string name="detail_hint">Quanto presto soldati, veicoli e oggetti passano ai modelli più semplici man mano che si allontanano: Ridotto a metà della distanza della console, Basso a un quarto. Più veloce dove se ne vedono molti. Niente scompare prima e non cambia nulla per gli altri giocatori in partita.</string>
     <string name="prefer_60">Blocca lo schermo a 60 FPS (blocco hardware)</string>

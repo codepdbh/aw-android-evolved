@@ -201,6 +201,7 @@
         <item>Comme sur la console</item>
         <item>Réduits</item>
         <item>Faibles</item>
+        <item>Très faibles</item>
     </string-array>
     <string name="detail_hint">À quelle distance les soldats, véhicules et objets passent à leurs modèles simplifiés en s\'éloignant : Réduits à la moitié de la distance de la console, Faibles au quart. Plus fluide là où beaucoup sont visibles. Rien ne disparaît plus tôt, et cela ne change rien pour les autres joueurs d\'une partie.</string>
     <string name="prefer_60">Bloquer l\'affichage à 60 FPS (verrouillage matériel)</string>

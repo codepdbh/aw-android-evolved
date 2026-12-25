@@ -130,7 +130,7 @@ class Prefs(context: Context) {
     private val defaultDetailBias: Int by lazy {
         val memory = ActivityManager.MemoryInfo()
         app.getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
-        if (Title.isAw && memory.totalMem shr 20 <= 6000) 4 else 1
+        if (Title.isAw && memory.totalMem shr 20 <= 6000) 8 else 1
     }
 
     /**
@@ -888,7 +888,7 @@ class Prefs(context: Context) {
         private const val KEY_MSAA = "multisampling"
         private const val KEY_DETAIL_BIAS = "detailBias"
         /** As on the console, reduced, low: what the slider stops at. */
-        val DETAIL_BIASES = intArrayOf(1, 2, 4)
+        val DETAIL_BIASES = intArrayOf(1, 2, 4, 8)
         private const val KEY_TEXTURE_MB = "textureBudgetMB"
         private const val KEY_SHOW_STATS = "showStats"
         private const val KEY_FILL_SCREEN = "fillScreen"

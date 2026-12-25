@@ -201,6 +201,7 @@
         <item>Seperti di konsol</item>
         <item>Dikurangi</item>
         <item>Rendah</item>
+        <item>Sangat rendah</item>
     </string-array>
     <string name="detail_hint">Seberapa cepat prajurit, kendaraan, dan properti berganti ke model yang lebih sederhana saat menjauh: Dikurangi pada separuh jarak konsol, Rendah pada seperempatnya. Lebih cepat di mana pun banyak objek terlihat. Tidak ada yang menghilang lebih cepat, dan tidak mengubah apa pun bagi pemain lain dalam pertandingan.</string>
     <string name="prefer_60">Kunci layar ke 60 FPS (Kunci Hardware)</string>

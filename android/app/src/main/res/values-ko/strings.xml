@@ -201,6 +201,7 @@
         <item>콘솔과 동일</item>
         <item>줄임</item>
         <item>낮음</item>
+        <item>매우 낮음</item>
     </string-array>
     <string name="detail_hint">병사, 차량, 사물이 멀어질 때 얼마나 빨리 단순한 모델로 바뀔지 정해요. 줄임은 콘솔 거리의 절반, 낮음은 4분의 1에서 바뀌어요. 이런 물체가 많이 보이는 곳에서 더 빨라져요. 물체가 더 일찍 사라지지는 않고, 매치의 다른 플레이어에게는 아무 영향이 없어요.</string>
     <string name="prefer_60">화면을 60 FPS로 고정(하드웨어 고정)</string>

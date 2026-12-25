@@ -201,6 +201,7 @@
         <item>Konsoldaki gibi</item>
         <item>Azaltılmış</item>
         <item>Düşük</item>
+        <item>Çok düşük</item>
     </string-array>
     <string name="detail_hint">Askerlerin, araçların ve nesnelerin uzaklaştıkça ne kadar erken basit modellerine geçeceği: Azaltılmış\'ta konsol mesafesinin yarısında, Düşük\'te dörtte birinde. Çoğunun göründüğü yerlerde daha hızlıdır. Hiçbir şey daha erken kaybolmaz ve maçtaki diğer oyuncular için hiçbir şey değişmez.</string>
     <string name="prefer_60">Ekranı 60 FPS\'ye kilitle (Donanım Kilidi)</string>

@@ -201,6 +201,7 @@
         <item>Jak na konsoli</item>
         <item>Zmniejszone</item>
         <item>Niskie</item>
+        <item>Bardzo niskie</item>
     </string-array>
     <string name="detail_hint">Jak szybko żołnierze, pojazdy i obiekty przechodzą na prostsze modele, gdy się oddalają: Zmniejszone przy połowie odległości z konsoli, Niskie przy ćwierci. Szybciej tam, gdzie wiele z nich jest w zasięgu wzroku. Nic nie znika wcześniej i nic się nie zmienia dla innych graczy w meczu.</string>
     <string name="prefer_60">Zablokuj ekran na 60 FPS (blokada sprzętowa)</string>

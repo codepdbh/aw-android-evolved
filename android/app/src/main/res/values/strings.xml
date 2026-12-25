@@ -226,6 +226,7 @@
         <item>As on the console</item>
         <item>Reduced</item>
         <item>Low</item>
+        <item>Very low</item>
     </string-array>
     <string name="detail_hint">How soon soldiers, vehicles and props change to their simpler models as they get further away: Reduced at half the console\'s distance, Low at a quarter. Faster wherever many of them are in view. Nothing disappears sooner, and it changes nothing for the other players in a match.</string>
     <string name="prefer_60">Lock display to 60 FPS (Hardware Lock)</string>

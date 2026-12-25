@@ -201,6 +201,7 @@
         <item>Como no console</item>
         <item>Reduzidos</item>
         <item>Baixos</item>
+        <item>Muito baixos</item>
     </string-array>
     <string name="detail_hint">Quão cedo soldados, veículos e objetos trocam para modelos mais simples conforme se afastam: Reduzidos na metade da distância do console, Baixos em um quarto. Fica mais rápido onde muitos deles estão à vista. Nada desaparece mais cedo, e nada muda para os outros jogadores na partida.</string>
     <string name="prefer_60">Travar a tela em 60 FPS (trava de hardware)</string>
