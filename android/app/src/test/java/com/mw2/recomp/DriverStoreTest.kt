@@ -38,6 +38,13 @@ class DriverStoreTest {
     }
 
     @Test
+    fun fromAndroid16EverySnapdragonGetsTheOneThatReadsNewScreenBuffers() {
+        val adreno740 = "Adreno (TM) 740 (Qualcomm), OpenGL ES 3.2 V@0676.42"
+        assertEquals(DriverStore.BUNDLED_ASSET, DriverStore.bundledAssetFor(35) { adreno740 })
+        assertEquals(DriverStore.BUNDLED_ASSET_API29, DriverStore.bundledAssetFor(36) { adreno740 })
+    }
+
+    @Test
     fun onlyAnAdreno8xxCounts() {
         assertTrue(DriverStore.adreno8xx("Adreno (TM) 810 (Qualcomm)"))
         assertTrue(DriverStore.adreno8xx("Adreno (TM) 830 (Qualcomm), OpenGL ES 3.2"))

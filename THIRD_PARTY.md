@@ -48,7 +48,7 @@ Qualcomm devices.
   (SHA-256 `8d30be022582d0c03b1918c019540491d00439e14e9e5e1359fe0bb19004f781`)
 - Build used on Android 10 and on an Adreno 8xx: the project's own, of Mesa
   at commit `483aff363be4d6913017b834123c8eeaada171d9`, unmodified, compiled
-  with NDK r28c for API 29 by `android/build_turnip.sh` (every community
+  with NDK r28c for API 29 by `android/build_turnip.sh` with `patches/turnip-android-buffers.patch` (every community
   build needs Android 11's libc, and v27.0.0-R2 predates Mesa's a8xx fixes)
 
 The first is downloaded at build time by `android/fetch_deps.sh` (or

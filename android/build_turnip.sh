@@ -10,7 +10,8 @@
 # linker refuses, whatever minApi their meta.json claims. Compiled for API 29
 # the NDK's own inline versions are used and the newest libc version asked
 # for is LIBC_P (docs/drafts/older-hardware.md, "Building it ourselves").
-# Nothing is patched, so a bug found with it can be reported upstream.
+# One patch, for the screen buffers of newer Snapdragons
+# (patches/turnip-android-buffers.patch).
 #
 # Why it on an Adreno 8xx (Snapdragon 8 Elite, 830; 8 Elite Gen 5, 840) too:
 # the community Turnip v27.0.0-R2 the others get is Mesa of 7 November 2026,
@@ -28,6 +29,7 @@
 set -euo pipefail
 
 OUTPUT="${1:?usage: build_turnip.sh <output.zip>}"
+PATCH="$(cd "$(dirname "$0")/.." && pwd)/patches/turnip-android-buffers.patch"
 MESA_REMOTE="${MESA_REMOTE:-https://gitlab.freedesktop.org/mesa/mesa.git}"
 MESA_COMMIT="483aff363be4d6913017b834123c8eeaada171d9"
 NDK_VERSION="28.2.13676358"
@@ -67,6 +69,7 @@ if [ ! -d "${SRC}/.git" ]; then
 fi
 git -C "${SRC}" fetch -q --depth 1 origin "${MESA_COMMIT}"
 git -C "${SRC}" checkout -q --force FETCH_HEAD
+tr -d '\r' < "${PATCH}" | patch -s -d "${SRC}" -p1
 VERSION="$(cat "${SRC}/VERSION")"
 SHORT="${MESA_COMMIT:0:10}"
 
@@ -112,13 +115,13 @@ import json, sys, zipfile
 output, library, version, short = sys.argv[1:]
 meta = {
     "schemaVersion": 1,
-    "name": f"Turnip {version} ({short})",
+    "name": f"Turnip {version} ({short}+1)",
     "description": f"Mesa {version} at {short}, freedreno Vulkan on KGSL, built by mw3-android "
                    "(android/build_turnip.sh) with the NDK for API 29, for Android 10 and the Adreno 8xx. MIT licence.",
     "author": "Mesa contributors; built by mw3-android",
-    "packageVersion": "1",
+    "packageVersion": "2",
     "vendor": "Mesa",
-    "driverVersion": f"Mesa {version} git {short}",
+    "driverVersion": f"Mesa {version} git {short}+1",
     "minApi": 29,
     "libraryName": "libvulkan_freedreno.so",
 }

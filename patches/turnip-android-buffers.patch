@@ -1,0 +1,31 @@
+Read a Qualcomm screen buffer's compression flag whatever its first word is.
+
+Gralloc's handle opens with a magic number and then its flags. On newer
+systems (Snapdragon 8 Elite, a Galaxy S25 Ultra with Android 17) the number is
+another, and Mesa then leaves the buffer's layout unknown: Turnip writes its
+own tiled one, compressed, into what the compositor reads as gralloc made it,
+and the screen shows noise.
+
+--- a/src/util/u_gralloc/u_gralloc_fallback.c
++++ b/src/util/u_gralloc/u_gralloc_fallback.c
+@@ -149,9 +149,18 @@
+ 
+ #ifdef HAS_FREEDRENO
+    uint32_t gmsm = ('g' << 24) | ('m' << 16) | ('s' << 8) | 'm';
+-   if (hnd->handle->numInts >= 2 && hnd->handle->data[hnd->handle->numFds] == gmsm) {
++   if (hnd->handle->numInts >= 2) {
++      const int *ints = &hnd->handle->data[hnd->handle->numFds];
++      static bool said = false;
++      if ((uint32_t)ints[0] != gmsm && !said) {
++         said = true;
++         mesa_logi("gralloc: a handle of %d fds and %d ints that opens with %08x, flags %08x, then %08x %08x %08x %08x",
++                   hnd->handle->numFds, hnd->handle->numInts, ints[0], ints[1],
++                   hnd->handle->numInts > 2 ? ints[2] : 0, hnd->handle->numInts > 3 ? ints[3] : 0,
++                   hnd->handle->numInts > 4 ? ints[4] : 0, hnd->handle->numInts > 5 ? ints[5] : 0);
++      }
+       /* This UBWC flag was introduced in a5xx. */
+-      bool ubwc = hnd->handle->data[hnd->handle->numFds + 1] & 0x08000000;
++      bool ubwc = ints[1] & 0x08000000;
+       out->modifier = ubwc ? DRM_FORMAT_MOD_QCOM_COMPRESSED : DRM_FORMAT_MOD_LINEAR;
+    }
+ #endif

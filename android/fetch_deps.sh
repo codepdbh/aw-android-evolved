@@ -100,7 +100,7 @@ fi
 TURNIP29_ASSET="${REPOSITORY_ROOT}/android/app/src/mw3/assets/drivers/turnip_api29.zip"
 TURNIP29_COMMIT="$(sed -n 's/^MESA_COMMIT="\(.*\)"$/\1/p' "${REPOSITORY_ROOT}/android/build_turnip.sh")"
 turnip29_current() {
-    [ -f "${TURNIP29_ASSET}" ] && python3 - "${TURNIP29_ASSET}" "${TURNIP29_COMMIT:0:10}" <<'EOF'
+    [ -f "${TURNIP29_ASSET}" ] && python3 - "${TURNIP29_ASSET}" "${TURNIP29_COMMIT:0:10}+1" <<'EOF'
 import json, sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as z:
     sys.exit(0 if sys.argv[2] in json.loads(z.read("meta.json"))["driverVersion"] else 1)

@@ -338,12 +338,16 @@ class DriverStore(private val context: Context) {
          * own on any Android: R2 is Mesa of 7 November 2026, before the a8xx
          * fixes of 19-24 November, and Qualcomm's own driver V@0800.71 on a
          * Snapdragon 8 Elite crashes in its shader compiler on one of Advanced
-         * Warfare's pipelines (a player's log, AW 0.1.5). [gpu] is
+         * Warfare's pipelines (a player's log, AW 0.1.5); V@0800.64.8 closed
+         * the game twice within a minute of play on a Galaxy S25 Ultra. From
+         * Android 16 on every Snapdragon gets the project's own: it reads the
+         * screen buffers of newer systems (patches/turnip-android-buffers.patch),
+         * which the community build shows as noise where they are new. [gpu] is
          * DeviceInfo.gpu's text ("Adreno (TM) 830 (Qualcomm), OpenGL ES ..."),
          * asked only from API 30 on.
          */
         fun bundledAssetFor(sdk: Int, gpu: () -> String): String =
-            if (sdk < 30 || gpu().let { adreno8xx(it) || adreno6xxLow(it) }) BUNDLED_ASSET_API29 else BUNDLED_ASSET
+            if (sdk < 30 || sdk >= 36 || gpu().let { adreno8xx(it) || adreno6xxLow(it) }) BUNDLED_ASSET_API29 else BUNDLED_ASSET
 
         /** An Adreno 810 ... 840 by its OpenGL ES renderer's name; "Adreno 8c Gen 3" is a 6xx and does not count. */
         fun adreno8xx(gpu: String): Boolean = ADRENO_8XX.containsMatchIn(gpu)

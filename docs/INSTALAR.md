@@ -25,6 +25,7 @@ tiene que aparecer `arm64-v8a`.
 | GPU | Ejemplos | Estado |
 |---|---|---|
 | Adreno 610 | Snapdragon 665 (Redmi Note 8) | **Probado** |
+| Adreno 830 | Snapdragon 8 Elite (Galaxy S25 Ultra) | **Probado** desde la v0.2.1: el comienzo de la campaña |
 | Otras Adreno 6xx, 7xx y 8xx | Otros Snapdragon | Sin probar |
 | Mali Valhall (G57, G68, G77 y posteriores) | Helio G99, Dimensity | Sin probar |
 | Xclipse | Exynos 2200, 2400 | Sin probar |
@@ -64,7 +65,8 @@ botones y cambiar su tamaño y transparencia.
 ## Si algo falla
 
 - **La app dice que el disco no es compatible:** solo admite la edición USA/Europa del disco original.
-- **No arranca en una Adreno:** en Ajustes, cambia el controlador entre Turnip y el del teléfono.
+- **No arranca o se ve ruido en un Snapdragon:** instala la última versión. Si sigue igual, cambia de controlador en
+  «Controlador gráfico». En el Galaxy S25 Ultra usa Turnip: con el del teléfono el juego se cierra.
 - **Va lento:** cierra otras apps y espera unos minutos de juego; los primeros son los peores.
 - **El multijugador no encuentra a nadie:** empieza en red local. Internet se activa en Ajustes, usa el servidor del
   proyecto original y no se ha probado en este port.

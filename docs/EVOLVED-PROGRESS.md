@@ -35,6 +35,15 @@ La misma cápsula daba 16-17 fps sin los ahorros de `ApplyMemoryDefaults`
 bajar la resolución ayuda poco. No dieron nada apreciable: anisotropía 1,
 `TU_DEBUG=sysmem` y los ajustes de niebla, luces y efectos del motor.
 
+## Galaxy S25 Ultra
+
+Adreno 830, Android 17, 25 de diciembre de 2026. La v0.2.0 mostraba ruido:
+Turnip no reconocía cómo guarda el sistema el búfer de pantalla
+(`patches/turnip-android-buffers.patch`). Corregido, el comienzo de la campaña
+se juega a 120 fps con la escena a tamaño completo y no se cerró en los minutos
+que se probó. Con el controlador del teléfono se ve bien, pero el juego se
+cerró dos veces en menos de un minuto de partida. Multijugador sin probar.
+
 ## Copias con los idiomas renombrados
 
 Hay copias españolas cuyos `spa_*.ff` se llaman `eng_*.ff`. La campaña los
