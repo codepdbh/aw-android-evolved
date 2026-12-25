@@ -13,3 +13,4 @@ relay/perf-setup.sh text eol=lf
 # Run by bash in WSL from a Windows checkout.
 setup/*.sh text eol=lf
 android/*.sh text eol=lf
+tools/phone/*.sh text eol=lf
