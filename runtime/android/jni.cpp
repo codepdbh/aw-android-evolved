@@ -278,7 +278,7 @@ MW2_NATIVE(jboolean, nativeInit)(JNIEnv* env, jobject, jstring filesDir, jstring
     // backtrace above all, now reaches that file instead of /dev/null.
     android::CaptureStandardStreams();
     LOGI("--- MW2 on Android ---");
-#ifdef MW2_VERSION_TU0
+#if defined(MW2_VERSION_TU0) || defined(AW_TITLE)
     LOGI("android: disc version (TU0)");
 #else
     LOGI("android: title update 6 (TU6)");

@@ -289,6 +289,33 @@ void android::perf::ApplyMemoryDefaults()
     // asked for, and the title asks for 2x and 4x by default.
     setenv("MW2_NO_MSAA", "1", 0);
 
+#if defined(AW_TITLE)
+    // Advanced Warfare asks a phone's chip for things nobody sees, and the
+    // levers against them were the Switch's alone (system_switch.cpp says what
+    // each is). Measured on an Adreno 610 (Redmi Note 8, Turnip) in the drop
+    // pod of Induction, 25 December 2026, the scene at 58% of 832x480 either
+    // way, with the light post effects and the detail bias of 4 below: 60 ms
+    // of the chip a frame and 16 fps without, 38 ms and 24 fps with. The post
+    // composite at the scene's size was most of it (14.1 ms to 5.4), then the
+    // draws outside the view (790,000 triangles a frame to 460,000) and the
+    // colour table in the copy to the screen (5.4 ms to 2.2).
+    setenv("MW2_VIEW_CULL", "1", 0);
+    setenv("MW2_POST_SCENE", "1", 0);
+    setenv("MW2_CHIP_CUTS", "all", 0);
+    // The renderer's own thread, measured on the Switch only.
+    setenv("MW2_TEXTURE_DESTROYER", "1", 0);
+    setenv("MW2_TEXTURE_TRUST_WATCH", "1", 0);
+    setenv("MW2_WATCH_WIDE", "1", 0);
+    setenv("MW2_BALANCE", "1", 0);
+    // These two are seen, so they are for a phone that needs them: up to six
+    // gigabytes. The detail bias is the app's setting (Prefs.detailBias).
+    if (totalMB <= 6000)
+    {
+        setenv("MW2_POST", "light", 0);
+        setenv("MW2_LOD_BIAS", "4", 0);
+    }
+#endif
+
     if (!paths.external.empty())
     {
         const std::string shaders = paths.external + "/shader_cache.bin";

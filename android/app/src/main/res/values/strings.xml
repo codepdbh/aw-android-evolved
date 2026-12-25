@@ -705,7 +705,7 @@
     <string name="setup_dlc_add">Add my DLC</string>
     <string name="setup_done_heading">Ready to play</string>
     <string name="setup_done_sentence">The campaign and the multiplayer are installed. Keep your .iso file where it is: the game plays from it.\n\nYou can now uninstall "CoD recompilation build tools" in Android Settings to save space. They are shared by all four ports: wait until none is building. If an update needs a rebuild, the app downloads the tools again and Android asks you to install them. Keep the game app and game code.</string>
-    <string name="setup_done_sentence_two">The campaign and the multiplayer are installed. Keep your two .iso files where they are: the game plays from them.\n\nYou can now uninstall "CoD recompilation build tools" in Android Settings to save space. They are shared by all four ports: wait until none is building. If an update needs a rebuild, the app downloads the tools again and Android asks you to install them. Keep the game app and game code.</string>
+    <string name="setup_done_sentence_two">The campaign and the multiplayer are installed. Leave your game\'s folder, or your two .iso files, where they are: the game plays from there.\n\nYou can now uninstall "CoD recompilation build tools" in Android Settings to save space. They are shared by all four ports: wait until none is building. If an update needs a rebuild, the app downloads the tools again and Android asks you to install them. Keep the game app and game code.</string>
     <string name="setup_play">PLAY</string>
     <string name="setup_to_main">Back to the main screen</string>
 

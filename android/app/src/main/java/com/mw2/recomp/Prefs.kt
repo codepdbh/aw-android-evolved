@@ -1,5 +1,6 @@
 package com.mw2.recomp
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.SharedPreferences
 
@@ -117,12 +118,20 @@ class Prefs(context: Context) {
     /**
      * Modern Warfare 2, detail at distance: how many times nearer than on
      * the console a model changes to its coarser meshes, one of
-     * DETAIL_BIASES (MW2_LOD_BIAS, runtime/model_detail.cpp). The console's
-     * until the player chooses.
+     * DETAIL_BIASES (MW2_LOD_BIAS, runtime/model_detail.cpp). Until the player
+     * chooses, the console's; in Advanced Warfare on a phone of six gigabytes
+     * or less, the coarsest, whose graphics chip is what holds its frames back
+     * (runtime/android/perf.cpp).
      */
     var detailBias: Int
-        get() = store.getInt(KEY_DETAIL_BIAS, 1).let { if (it in DETAIL_BIASES) it else 1 }
+        get() = store.getInt(KEY_DETAIL_BIAS, defaultDetailBias).let { if (it in DETAIL_BIASES) it else 1 }
         set(value) = store.edit().putInt(KEY_DETAIL_BIAS, if (value in DETAIL_BIASES) value else 1).apply()
+
+    private val defaultDetailBias: Int by lazy {
+        val memory = ActivityManager.MemoryInfo()
+        app.getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
+        if (Title.isAw && memory.totalMem shr 20 <= 6000) 4 else 1
+    }
 
     /**
      * How much of the phone's memory the texture cache may hold. Zero, the
