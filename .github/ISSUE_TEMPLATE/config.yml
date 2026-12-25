@@ -1,0 +1,10 @@
+# Issues are filed with one of the two forms here (bug-report.yml,
+# performance-report.yml); each asks for the launcher's report.txt.
+blank_issues_enabled: false
+contact_links:
+  - name: Read the FAQ first
+    url: https://github.com/yassinsolim/aw-nx#faq
+    about: Setup, the discs, the title update and the common problems are answered in the README's FAQ.
+  - name: Discord
+    url: https://yassin.app/discord
+    about: Questions, help with setting up, and playing together.

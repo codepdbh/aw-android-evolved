@@ -1,0 +1,78 @@
+name: Bug report
+description: The game or the launcher crashes, freezes, shows something wrong or does not start.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting this. **report.txt is what lets us fix it**: without it we can only guess, and a report without one is likely to be closed.
+
+        **How to get it (on the Switch, in the launcher):**
+        1. If the game crashed or froze, start the launcher again first (hold **R** while starting any game, then Call of Duty: Advanced Warfare): what the last run left is kept.
+        2. **Help and tools**, **Report a problem**. It writes `sdmc:/aw-nx/report.txt`: the console's versions, what is on the SD card, and the end of the game's log and of `exit.txt` (how the game last ended).
+        3. Copy `report.txt` off the SD card (a card reader, or FTP) and **drag it into the Report box below**.
+
+        For a problem you can make happen again, turn on **Settings, Log** first, play until it happens, and make the report after: the log then has the whole run. Do not edit the files. They contain no game data.
+  - type: input
+    id: version
+    attributes:
+      label: aw-nx version
+      description: Shown at the top of the launcher.
+      placeholder: "for example: 0.3.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Campaign
+        - Multiplayer (disc)
+        - Multiplayer (title update 17)
+        - Exo Zombies
+        - Multiplayer with bots
+        - The launcher itself
+        - Building (setup.sh or the online builder)
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps
+      description: What you did, in order, until it happened. Say the map or mission, and whether it happens every time.
+      placeholder: |
+        1. Start Multiplayer
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: "sdmc:/aw-nx/report.txt from Help and tools, Report a problem. For a build problem: setup.sh's output, or the online builder's failed step."
+      placeholder: Drag report.txt into this box.
+    validations:
+      required: true
+  - type: textarea
+    id: media
+    attributes:
+      label: Screenshot or video
+      description: Optional. Capture button screenshots and videos are in the album; drag one into this box.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send
+      options:
+        - label: I built the programs from my own discs (setup.sh, or my own private aw-nx-builder).
+          required: true
+        - label: I started the launcher by holding R while starting a game (not from the album).
+          required: true

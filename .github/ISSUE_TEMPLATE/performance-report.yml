@@ -1,0 +1,66 @@
+name: Performance report
+description: The game runs slowly, stutters or drops frames.
+title: "[Performance]: "
+labels: ["performance"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting this. **report.txt is what lets us fix it**: with **Settings, Log** on, the game's log ends each level with its frame rate.
+
+        **How to get it (on the Switch, in the launcher):**
+        1. Turn on **Settings, Log**.
+        2. Play for a few minutes where it is slow, then quit the game (or let it end) and start the launcher again.
+        3. **Help and tools**, **Report a problem**, then copy `sdmc:/aw-nx/report.txt` off the SD card and **drag it into the Report box below**.
+
+        What to expect, on a stock console and overclocked, is in the README's Performance section.
+  - type: input
+    id: version
+    attributes:
+      label: aw-nx version
+      description: Shown at the top of the launcher.
+      placeholder: "for example: 0.3.1"
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Map, mission or mode
+      description: Where it is slow, as exactly as you can.
+      placeholder: "for example: Campaign, Induction / Multiplayer, Venus, Team Deathmatch"
+    validations:
+      required: true
+  - type: input
+    id: fps
+    attributes:
+      label: FPS you see
+      description: Roughly, and what you expected. Say whether it is slow all the time or only at some moments (hitches).
+      placeholder: "for example: 40 to 45, I expected 55"
+    validations:
+      required: true
+  - type: dropdown
+    id: dock
+    attributes:
+      label: Docked or handheld
+      options:
+        - Handheld
+        - Docked
+        - Both
+    validations:
+      required: true
+  - type: textarea
+    id: settings
+    attributes:
+      label: Settings
+      description: The launcher's FPS limit, Graphics and Clocks, and whether the console is overclocked (and with what).
+      placeholder: "for example: FPS limit 60, Graphics adaptive, Clocks stock, no overclock"
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report
+      description: "sdmc:/aw-nx/report.txt from Help and tools, Report a problem, made with Settings, Log on."
+      placeholder: Drag report.txt into this box.
+    validations:
+      required: true
