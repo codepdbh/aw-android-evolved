@@ -24,10 +24,10 @@ y hasta el 42 % solo si aun así no llega a 30 fps.
 
 | Escena | fps por segundo |
 |---|---|
-| Cápsula del comienzo de Seúl, la más pesada medida | mediana 31-32; 43 de 45 segundos a 30 o más, mínimo 27 |
+| Cápsula del comienzo de Seúl, la más pesada medida | mediana 34-35, mínimo 28-29 |
 | Ciudad bajo ataque (medido antes del paso del 42 %) | mediana 31, de 30 a 34 tras el primer segundo |
 | Andar, girar y disparar en interiores (ídem) | de 30 a 52 |
-| Multijugador, Retreat, 6 bots | de 32 a 55 |
+| Multijugador, Retreat, 6 bots | mediana 42, mínimo 29 |
 | Multijugador, primera vez que se ve un efecto | baja a 21-29 unos segundos mientras se compilan sus shaders |
 
 La misma cápsula daba 16-17 fps sin los ahorros de `ApplyMemoryDefaults`

@@ -7,6 +7,11 @@
 El repositorio y la APK **no incluyen el juego**, sus recursos ni código generado a partir de su ejecutable. Hace falta
 tu propia copia del disco (USA/Europa). Lo que se construye a partir de ella es solo para tus dispositivos: no lo compartas.
 
+## Instalación
+
+Descarga el APK desde [Releases](https://github.com/codepdbh/aw-android-evolved/releases) y sigue el
+[tutorial](docs/INSTALAR.md). Solo para teléfonos de 64 bits.
+
 ## Qué busca este port
 
 - Que el juego se pueda jugar en teléfonos modestos. El dispositivo de referencia es un Redmi Note 8
