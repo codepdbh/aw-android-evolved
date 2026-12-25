@@ -632,7 +632,25 @@ class TouchOverlayView @JvmOverloads constructor(
 
     // ---- drawing ------------------------------------------------------------------
 
+    private val icons = ControlIcons(density)
+
+    /** One control in the ports' icon style (ControlIcons), from the same state the Xbox style draws. */
+    private fun drawIcon(canvas: Canvas, element: ControlElement, alpha: Float, faded: Boolean) {
+        val r = radius(element)
+        val origin = floatOrigins[element.id]
+        val cx = origin?.get(0) ?: centreX(element)
+        val cy = origin?.get(1) ?: centreY(element)
+        when (element.kind) {
+            ControlKind.STICK -> stickPositions[element.id].let {
+                icons.stick(canvas, cx, cy, r, it?.get(0) ?: 0f, it?.get(1) ?: 0f, it != null, alpha, faded)
+            }
+            ControlKind.DPAD -> icons.dpad(canvas, cx, cy, r, dpadBits[element.id] ?: 0, alpha, faded)
+            else -> icons.button(canvas, element, cx, cy, r, isOn(element), toggled.contains(element.id), alpha, faded)
+        }
+    }
+
     override fun onDraw(canvas: Canvas) {
+        val iconStyle = prefs.controlStyle == Prefs.CONTROLS_ICONS
         for (element in layout.elements) {
             if (!element.visible && !editing) continue
             val faded = editing && !element.visible
@@ -642,9 +660,9 @@ class TouchOverlayView @JvmOverloads constructor(
                 // A floating stick is drawn where the finger is, and not at all while none is down.
                 ControlKind.STICK -> if (editing || !prefs.floatingStick || !isMovementStick(element) ||
                     floatOrigins.containsKey(element.id)
-                ) drawStick(canvas, element, alpha, faded)
-                ControlKind.DPAD -> drawDpad(canvas, element, alpha, faded)
-                ControlKind.BUTTON, ControlKind.TRIGGER -> drawButton(canvas, element, alpha, faded)
+                ) { if (iconStyle) drawIcon(canvas, element, alpha, faded) else drawStick(canvas, element, alpha, faded) }
+                ControlKind.DPAD -> if (iconStyle) drawIcon(canvas, element, alpha, faded) else drawDpad(canvas, element, alpha, faded)
+                ControlKind.BUTTON, ControlKind.TRIGGER -> if (iconStyle) drawIcon(canvas, element, alpha, faded) else drawButton(canvas, element, alpha, faded)
             }
             if (editing && element === selected) drawSelection(canvas, element)
         }
@@ -698,7 +716,7 @@ class TouchOverlayView @JvmOverloads constructor(
         val isX = id == "x"
         val isY = id == "y"
         val isFaceButton = isA || isB || isX || isY
-        val isRT = id == "rt"
+        val isRT = id == "rt" || id == "fire_left"
         val isLT = id == "lt"
         val isBumper = id == "lb" || id == "rb"
         val isThumbClick = id == "l3" || id == "r3"

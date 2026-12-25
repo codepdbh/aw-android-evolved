@@ -281,6 +281,11 @@
     <string name="aim_when_firing_hint">The on-screen Fire button also aims: the sights come up as you press it and the shot follows a moment later; letting go of Fire lets go of both. If you are already holding Aim, Fire works as usual.</string>
     <string name="aim_when_firing_delay">Aim before the shot: %1$d ms</string>
     <string name="menu_aim_when_firing_delay">Aim before the shot</string>
+    <string name="control_style">Button style</string>
+    <string-array name="control_styles">
+        <item>Icons</item>
+        <item>Xbox pad</item>
+    </string-array>
     <string name="floating_stick">Floating movement stick</string>
     <string name="floating_stick_hint">The movement stick appears where your left thumb first touches the left side of the screen, and follows it, instead of sitting in one place.</string>
     <string name="auto_sprint">Auto-sprint</string>
@@ -770,4 +775,20 @@
     <string name="update_download_description">Downloading the new version</string>
     <string name="mods_skip_executable">executables are never taken from a mod</string>
     <string name="mods_skip_plugin">needs the CoD Xe plugin, which this port does not run</string>
+    <string name="launcher_title" translatable="false">Call of Duty: Advanced Warfare</string>
+    <string name="launcher_subtitle">Android Evolved · natively recompiled</string>
+    <string name="launcher_files">GAME FILES</string>
+    <string name="launcher_options">OPTIONS</string>
+    <string name="launcher_options_note">Applied when you tap PLAY.</string>
+    <string name="launcher_folder">Choose the game folder</string>
+    <string name="launcher_channel">Official developer channel</string>
+    <string name="check_campaign">Campaign</string>
+    <string name="check_multiplayer">Multiplayer</string>
+    <string name="check_packages">Install disc content</string>
+    <string name="check_code">Game prepared for this device</string>
+    <string name="folder_checking">Checking the folder…</string>
+    <string name="folder_ready">Ready: the game is played from %1$s. Nothing was copied.</string>
+    <string name="folder_not_game">No game was found in %1$s. Choose the folder that has default.xex and default_mp.xex, or the .iso files.</string>
+    <string name="folder_no_packages">The campaign and multiplayer are in %1$s, but the install disc\'s content (41560914051BF3C0 and 4156091407406280) is missing. Put it in the same folder and choose it again.</string>
+    <string name="folder_wrong_version">The game in %1$s is not a version this app supports (another region or edition).</string>
 </resources>

@@ -800,6 +800,8 @@ class GameActivity : AppCompatActivity(), NativeListener {
             }
             NativeBridge.nativeSetOption("MW2_INSTALL_DISC_IMAGE", source)
         }
+        // The game in a folder of the player's own, its packages wherever they are in it (GameFolder).
+        else if (prefs.packageFolder.isNotEmpty()) NativeBridge.nativeSetOption("MW2_DLC_DIR", prefs.packageFolder)
         // The camouflage packs this APK was built with, where the runtime
         // reads them: Modern Warfare 3's multiplayer lists them.
         if (isMw3Multiplayer) CamoPacks.installBundled(this, gameDirectory)
@@ -1330,11 +1332,11 @@ class GameActivity : AppCompatActivity(), NativeListener {
                 NativeBridge.nativeSetOption("MW2_LIVE", if (prefs.liveSignIn) "1" else "")
             }
         }
-        // A debug build takes more switches from options.txt in the app's
-        // external folder, one MW2_NAME=value a line, after everything
+        // More switches come from options.txt in the app's external folder,
+        // for measuring on a device with the build players have: one MW2_NAME=value a line, after everything
         // above: `adb shell "echo MW2_TRACE_NET=1 > /sdcard/Android/data/
         // <package>/files/options.txt"` turns a trace on without a rebuild.
-        if (BuildConfig.DEBUG) {
+        run {
             val options = File(getExternalFilesDir(null) ?: filesDir, "options.txt")
             if (options.isFile) {
                 options.readLines().map { it.trim() }.forEach { line ->
@@ -1738,6 +1740,12 @@ class GameActivity : AppCompatActivity(), NativeListener {
             nearest(aimDelays, prefs.aimWhenFiringDelay),
         ) {
             prefs.aimWhenFiringDelay = aimDelays[it]
+        })
+        rows.add(GameMenu.Choice(
+            getString(R.string.control_style), resources.getStringArray(R.array.control_styles).toList(), prefs.controlStyle,
+        ) {
+            prefs.controlStyle = it
+            overlay.refresh()
         })
         // Read by the on-screen pad as a finger comes down on the left side, and as the stick is pushed (MoveStick).
         rows.add(GameMenu.Choice(getString(R.string.floating_stick), onOff(), if (prefs.floatingStick) 1 else 0) {

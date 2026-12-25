@@ -10,3 +10,6 @@ setup/*.cmd text eol=crlf
 # Run by bash on the relay's host as it was checked out (docs/perf-reports.md):
 # a CRLF checkout fails at its first line.
 relay/perf-setup.sh text eol=lf
+# Run by bash in WSL from a Windows checkout.
+setup/*.sh text eol=lf
+android/*.sh text eol=lf

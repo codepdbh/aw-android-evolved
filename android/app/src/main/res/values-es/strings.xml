@@ -254,6 +254,11 @@
     <string name="aim_when_firing_hint">El botón Disparar de la pantalla también apunta: la mira sube al pulsarlo y el disparo sale un instante después; al soltarlo se sueltan ambos. Si ya mantienes Apuntar, Disparar funciona como siempre.</string>
     <string name="aim_when_firing_delay">Apuntar antes del disparo: %1$d ms</string>
     <string name="menu_aim_when_firing_delay">Apuntar antes del disparo</string>
+    <string name="control_style">Estilo de los botones</string>
+    <string-array name="control_styles">
+        <item>Iconos</item>
+        <item>Mando Xbox</item>
+    </string-array>
     <string name="floating_stick">Joystick de movimiento flotante</string>
     <string name="floating_stick_hint">El joystick de movimiento aparece donde tu pulgar izquierdo toca por primera vez el lado izquierdo de la pantalla y lo sigue, en vez de estar siempre en el mismo sitio.</string>
     <string name="auto_sprint">Correr automáticamente</string>
@@ -705,4 +710,19 @@
     <string name="update_download_description">Descargando la nueva versión</string>
     <string name="mods_skip_executable">los ejecutables nunca se toman de un mod</string>
     <string name="mods_skip_plugin">necesita el plugin CoD Xe, que este port no ejecuta</string>
+    <string name="launcher_subtitle">Android Evolved · recompilado de forma nativa</string>
+    <string name="launcher_files">ARCHIVOS DEL JUEGO</string>
+    <string name="launcher_options">OPCIONES</string>
+    <string name="launcher_options_note">Se aplican al pulsar JUGAR.</string>
+    <string name="launcher_folder">Elegir la carpeta del juego</string>
+    <string name="launcher_channel">Canal del desarrollador oficial</string>
+    <string name="check_campaign">Campaña</string>
+    <string name="check_multiplayer">Multijugador</string>
+    <string name="check_packages">Contenido del disco de instalación</string>
+    <string name="check_code">Juego preparado para este dispositivo</string>
+    <string name="folder_checking">Comprobando la carpeta…</string>
+    <string name="folder_ready">Listo: el juego se ejecuta desde %1$s. No se ha copiado nada.</string>
+    <string name="folder_not_game">No se encontró el juego en %1$s. Elige la carpeta que tiene default.xex y default_mp.xex, o los archivos .iso.</string>
+    <string name="folder_no_packages">La campaña y el multijugador están en %1$s, pero falta el contenido del disco de instalación (41560914051BF3C0 y 4156091407406280). Ponlo en la misma carpeta y vuelve a elegirla.</string>
+    <string name="folder_wrong_version">El juego de %1$s no es una versión compatible con esta app (otra región o edición).</string>
 </resources>

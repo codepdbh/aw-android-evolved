@@ -71,7 +71,7 @@ object Setup {
      */
     private fun filesReady(context: Context, lost: String?): Boolean {
         val prefs = Prefs(context)
-        return gameDisc(context) && !Title.installDiscMissing(prefs.gameDirectory, prefs.installDiscImage) && lost == null
+        return gameDisc(context) && !Title.installDiscMissing(prefs.gameDirectory, prefs.installDiscSource) && lost == null
     }
 
     fun filesReady(context: Context): Boolean = filesReady(context, lostDisc(context))

@@ -277,6 +277,10 @@ class MainActivity : AppCompatActivity() {
             showDetail(getString(R.string.view_log), "")
             showLog()
         }
+        findViewById<Button>(R.id.entry_folder).setOnClickListener {
+            folderChoice.launch(Intent(this, FileBrowserActivity::class.java))
+        }
+        findViewById<Button>(R.id.entry_channel).setOnClickListener { openPage(CHANNEL) }
         // The bug report's form, with what it asks of the app filled in.
         findViewById<Button>(R.id.entry_report).setOnClickListener {
             select(it as Button)
@@ -558,7 +562,7 @@ class MainActivity : AppCompatActivity() {
         // disc's menus have no entries for (docs/dlc.md).
         val packLevels = installed && Title.CAMPAIGN.carried && Title.CAMPAIGN.installed(gameDirectory) && Dlc.levels(this).isNotEmpty()
         packLevelsButton.visibility = if (packLevels) android.view.View.VISIBLE else android.view.View.GONE
-        sizeLeftColumn()
+        showChecks()
 
         val ready = if (Setup.guided) refreshGuided() else refreshOneTitle(installed)
         directLaunchSwitch.visibility = if (ready) android.view.View.VISIBLE else android.view.View.GONE
@@ -593,8 +597,7 @@ class MainActivity : AppCompatActivity() {
     private fun refreshGuided(): Boolean {
         val step = Setup.step(this)
         val ready = step == Setup.Step.DLC || step == Setup.Step.DONE
-        // Hidden, not gone: the large button keeps its size.
-        val shown = if (ready) android.view.View.VISIBLE else android.view.View.INVISIBLE
+        val shown = if (ready) android.view.View.VISIBLE else android.view.View.GONE
         groupPlay.visibility = shown
         groupExtras.visibility = shown
         if (ready) {
@@ -614,36 +617,43 @@ class MainActivity : AppCompatActivity() {
         return false
     }
 
-    /**
-     * The left column's heights. Its groups show two to five entries by the
-     * game and what the player has added; shared out by fixed weights, two
-     * entries stood as far apart as four. Each entry gets one row, a row
-     * being about the height of an entry of the right column; of the rows
-     * left over the large button takes the first and the rest stand as
-     * space under each group.
-     */
-    private fun sizeLeftColumn() {
-        fun rows(group: android.view.ViewGroup) = (0 until group.childCount).count {
-            val child = group.getChildAt(it)
-            child is Button && child.visibility == android.view.View.VISIBLE
+    /** The files the game needs and whether each is there, a line each with its mark. */
+    private fun showChecks() {
+        val list = findViewById<android.widget.LinearLayout>(R.id.checks)
+        list.removeAllViews()
+        val folder = prefs.gameDirectory
+        fun check(name: Int, there: Boolean) = list.addView(TextView(this).apply {
+            text = (if (there) "✓  " else "✗  ") + getString(name)
+            textSize = 13f
+            setTextColor(if (there) 0xFF7CD992.toInt() else 0xFFFF6B6B.toInt())
+            setPadding(0, 2, 0, 2)
+        })
+        if (Title.CAMPAIGN.carried) check(R.string.check_campaign, Title.CAMPAIGN.installed(folder))
+        if (Title.MULTIPLAYER.carried) check(R.string.check_multiplayer, Title.MULTIPLAYER.installed(folder))
+        if (Title.isAw) check(R.string.check_packages, folder.isNotEmpty() && !Title.installDiscMissing(folder, prefs.installDiscSource))
+        check(R.string.check_code, Setup.codeReady(this))
+    }
+
+    /** The folder the player chose for the game (GameFolder); one with disc images in it is the guided setup's to take. */
+    private val folderChoice = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { result ->
+        val path = result.data?.getStringExtra(FileBrowserActivity.EXTRA_PATH)
+        if (result.resultCode == RESULT_OK && path != null) useFolder(File(path))
+    }
+
+    private fun useFolder(folder: File) {
+        showDetail(getString(R.string.launcher_folder), getString(R.string.folder_checking))
+        thread(name = "game-folder", isDaemon = true) {
+            val problem = GameFolder.use(this, folder)
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                showDetail(getString(R.string.launcher_folder), problem ?: getString(R.string.folder_ready, prefs.gameDirectory))
+                if (problem != null) {
+                    AlertDialog.Builder(this).setTitle(R.string.launcher_folder).setMessage(problem)
+                        .setPositiveButton(R.string.close, null).show()
+                }
+                refresh()
+            }
         }
-        fun weigh(view: android.view.View, rows: Float) {
-            val params = view.layoutParams as android.widget.LinearLayout.LayoutParams
-            if (params.weight == rows) return
-            params.weight = rows
-            view.layoutParams = params
-        }
-        // A group's heading is in its height: under half a row, on both phones.
-        fun group(rows: Int): Float = if (rows == 0) 0f else rows + HEADING_ROWS
-        val playRows = rows(groupPlay)
-        val extraRows = rows(groupExtras)
-        val spare = (ENTRY_ROWS - playRows - extraRows).coerceAtLeast(0).toFloat()
-        val gap = (spare - 1f).coerceAtLeast(0f) / 2f
-        weigh(play, PLAY_ROWS + spare.coerceAtMost(1f))
-        weigh(groupPlay, group(playRows))
-        weigh(findViewById(R.id.gap_groups), gap)
-        weigh(groupExtras, group(extraRows))
-        weigh(findViewById(R.id.gap_switch), gap)
     }
 
     /**
@@ -780,7 +790,7 @@ class MainActivity : AppCompatActivity() {
      * when there is one.
      */
     private fun launch(title: Title) {
-        val installed = title.installed(prefs.gameDirectory) && !Title.installDiscMissing(prefs.gameDirectory, prefs.installDiscImage)
+        val installed = title.installed(prefs.gameDirectory) && !Title.installDiscMissing(prefs.gameDirectory, prefs.installDiscSource)
         when {
             installed && dlcComesFirst() -> startActivity(Intent(this, DlcActivity::class.java))
             installed -> startGame(title)
@@ -1036,13 +1046,11 @@ class MainActivity : AppCompatActivity() {
 
     private var selectedEntry: Button? = null
 
-    /** The PC launcher's black-bar highlight on the chosen entry. */
+    /** The chosen entry, whose text the row's colours light up. */
     private fun select(entry: Button) {
-        selectedEntry?.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        selectedEntry?.setTextColor(0xFFE8EAED.toInt())
+        selectedEntry?.isSelected = false
         selectedEntry = entry
-        entry.setBackgroundResource(R.drawable.bg_entry_selected)
-        entry.setTextColor(0xFF101828.toInt())
+        entry.isSelected = true
     }
 
     /** TU-aware asset match: TU0 never takes a TU6 APK and vice versa.
@@ -1076,7 +1084,7 @@ class MainActivity : AppCompatActivity() {
                     val wantTitle = when {
                         Title.isMw3 -> "mw3"
                         Title.isCod4 -> "cod4-recomp"
-                        Title.isAw -> "aw-recomp"
+                        Title.isAw -> "aw-android-evolved"
                         Title.both -> "mw2-recomp"
                         isMp() -> "multiplayer"
                         else -> "campaign"
@@ -1280,14 +1288,8 @@ class MainActivity : AppCompatActivity() {
         /** How often the launcher looks at a build of the game code that is under way. */
         private const val BUILD_TICK_MS = 2000L
 
-        /** The large button's height, in rows of the left column's entries. */
-        private const val PLAY_ROWS = 2.4f
-
-        /** The entries the left column is laid out for; more than these and its rows are shorter. */
-        private const val ENTRY_ROWS = 6
-
-        /** A group's heading, in rows. */
-        private const val HEADING_ROWS = 0.4f
+        /** The Android Evolved ports' official channel. */
+        private const val CHANNEL = "https://www.youtube.com/@daniel54bhp"
     }
 }
 

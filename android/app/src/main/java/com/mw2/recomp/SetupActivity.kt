@@ -205,6 +205,8 @@ class SetupActivity : AppCompatActivity() {
         if (DiscImage.isDocument(choice) || !File(choice).isDirectory) return takeImage(choice)
         // A folder: the one the images are in, which is what a player who
         // keeps them in a folder of their own means by it.
+        // Or the game already out of its discs, which is played from there.
+        if (GameFolder.find(File(choice)) != null) return GameFolder.use(this, File(choice))
         val inside = DiscImage.inFolder(this, File(choice))
         val images = inside.games.take(1) + inside.installs.take(1)
         if (images.isEmpty()) return getString(R.string.setup_disc_none_in_folder, Setup.gameName(this))
@@ -269,7 +271,7 @@ class SetupActivity : AppCompatActivity() {
         if (!Title.isAw || DiscImage.isDocument(image)) return null
         val beside = File(image).parentFile?.let { DiscImage.inFolder(this, it) } ?: return null
         val other = when {
-            kind == DiscImage.Kind.GAME && Title.installDiscMissing(prefs.gameDirectory, prefs.installDiscImage) -> beside.installs
+            kind == DiscImage.Kind.GAME && Title.installDiscMissing(prefs.gameDirectory, prefs.installDiscSource) -> beside.installs
             kind == DiscImage.Kind.INSTALL && prefs.gameDirectory.isEmpty() -> beside.games
             else -> emptyList()
         }.firstOrNull() ?: return null
@@ -447,8 +449,8 @@ class SetupActivity : AppCompatActivity() {
         } else {
             bar(null)
             buttons(
+                R.string.launcher_folder to { browser.launch(Intent(this, FileBrowserActivity::class.java)) },
                 R.string.setup_disc_pick to { pickFile() },
-                R.string.setup_disc_browse to { browser.launch(Intent(this, FileBrowserActivity::class.java)) },
             )
         }
     }

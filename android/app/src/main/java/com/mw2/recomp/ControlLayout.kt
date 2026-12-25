@@ -166,9 +166,8 @@ class ControlLayout private constructor(val elements: MutableList<ControlElement
 
         /**
          * Where everything starts. Thumbs reach the bottom corners, so
-         * movement and aiming live there; the face buttons sit above the
-         * right thumb in the diamond a controller has, because that is the
-         * shape the muscle memory of anyone who played this game has.
+         * movement and Fire live there, with every action a shooter needs in a
+         * firefight in a ring around Fire.
          */
         fun defaults(): ControlLayout = ControlLayout(
             mutableListOf(
@@ -177,41 +176,39 @@ class ControlLayout private constructor(val elements: MutableList<ControlElement
                 // presses the button and a finger anywhere else turns the view.
                 ControlElement("look", ControlKind.LOOK, 0, "Look", 0.75f, 0.5f, 560f, 0.0f),
 
-                // Left Stick (LS) - Movement
-                ControlElement("stick", ControlKind.STICK, 0, "LS", 0.14f, 0.72f, 150f, 0.40f),
+                // Left thumb: movement, with sprint beside it.
+                ControlElement("stick", ControlKind.STICK, 0, "LS", 0.15f, 0.70f, 150f),
+                ControlElement("l3", ControlKind.BUTTON, NativeBridge.L3, "Run", 0.315f, 0.62f, 46f),
                 // Right Stick (RS) - a stick to look with, for whoever
                 // wants one. Hidden: the look area turns the view by the
                 // finger's own movement, and a stick in the middle of it
                 // took the thumb's place.
-                ControlElement("right_stick", ControlKind.STICK, 1, "RS", 0.72f, 0.74f, 145f, 0.40f, visible = false),
+                ControlElement("right_stick", ControlKind.STICK, 1, "RS", 0.72f, 0.74f, 145f, visible = false),
 
-                ControlElement("dpad", ControlKind.DPAD, 0, "D-pad", 0.10f, 0.28f, 120f, 0.40f),
+                // Left index finger: a second Fire, to shoot while the right
+                // thumb turns the view, the tactical and the D-pad.
+                ControlElement("dpad", ControlKind.DPAD, 0, "D-pad", 0.10f, 0.24f, 100f),
+                ControlElement("fire_left", ControlKind.TRIGGER, 1, "Fire", 0.25f, 0.36f, 56f),
+                ControlElement("lb", ControlKind.BUTTON, NativeBridge.LB, "LB", 0.25f, 0.14f, 46f),
 
-                // Face buttons, in the diamond, with the look area's side of
-                // the screen kept clear of overlaps: on a 16:9 phone 360 dp
-                // high B ran off the edge, A lay over Melee and Fire over
-                // RB (ControlLayoutTest has the screens).
-                ControlElement("a", ControlKind.BUTTON, NativeBridge.A, "A", 0.888f, 0.78f, 62f),
-                ControlElement("b", ControlKind.BUTTON, NativeBridge.B, "B", 0.948f, 0.63f, 62f),
-                ControlElement("x", ControlKind.BUTTON, NativeBridge.X, "X", 0.828f, 0.63f, 62f),
-                ControlElement("y", ControlKind.BUTTON, NativeBridge.Y, "Y", 0.888f, 0.48f, 62f),
+                // Right thumb: Fire in the middle and the rest in a ring
+                // around it, each a short slide away, clear of one another
+                // on a phone 640 by 360 dp (ControlLayoutTest).
+                ControlElement("rt", ControlKind.TRIGGER, 1, "Fire", 0.86f, 0.62f, 80f),
+                ControlElement("lt", ControlKind.TRIGGER, 0, "Aim", 0.765f, 0.44f, 60f, toggle = true),
+                ControlElement("a", ControlKind.BUTTON, NativeBridge.A, "A", 0.94f, 0.87f, 56f),
+                ControlElement("b", ControlKind.BUTTON, NativeBridge.B, "B", 0.83f, 0.91f, 48f),
+                ControlElement("x", ControlKind.BUTTON, NativeBridge.X, "X", 0.745f, 0.75f, 50f),
+                ControlElement("y", ControlKind.BUTTON, NativeBridge.Y, "Y", 0.89f, 0.31f, 50f),
+                ControlElement("r3", ControlKind.BUTTON, NativeBridge.R3, "Melee", 0.955f, 0.46f, 46f),
+                ControlElement("rb", ControlKind.BUTTON, NativeBridge.RB, "RB", 0.79f, 0.20f, 46f),
 
-                // Fire and aim, where a phone's index fingers already are.
-                ControlElement("rt", ControlKind.TRIGGER, 1, "Fire", 0.928f, 0.18f, 86f, 0.45f),
-                ControlElement("lt", ControlKind.TRIGGER, 0, "Aim", 0.055f, 0.18f, 86f, 0.45f, toggle = true),
-                ControlElement("rb", ControlKind.BUTTON, NativeBridge.RB, "RB", 0.805f, 0.18f, 60f),
-                ControlElement("lb", ControlKind.BUTTON, NativeBridge.LB, "LB", 0.155f, 0.18f, 60f),
-
-                // Sprint and melee: the stick clicks
-                ControlElement("l3", ControlKind.BUTTON, NativeBridge.L3, "Run", 0.285f, 0.83f, 56f),
-                ControlElement("r3", ControlKind.BUTTON, NativeBridge.R3, "Melee", 0.80f, 0.90f, 56f),
-
-                ControlElement("start", ControlKind.BUTTON, NativeBridge.START, "Start", 0.58f, 0.07f, 46f, 0.35f),
-                ControlElement("back", ControlKind.BUTTON, NativeBridge.BACK, "Back", 0.42f, 0.07f, 46f, 0.35f),
+                ControlElement("start", ControlKind.BUTTON, NativeBridge.START, "Start", 0.58f, 0.075f, 42f, 0.35f),
+                ControlElement("back", ControlKind.BUTTON, NativeBridge.BACK, "Back", 0.42f, 0.075f, 42f, 0.35f),
 
                 // Push-to-talk, between Back and Start. Hidden unless voice
                 // chat is on: GameActivity decides that at every start.
-                ControlElement("talk", ControlKind.BUTTON, NativeBridge.TALK, "Talk", 0.50f, 0.07f, 46f, 0.35f, visible = false),
+                ControlElement("talk", ControlKind.BUTTON, NativeBridge.TALK, "Talk", 0.50f, 0.075f, 42f, 0.35f, visible = false),
             )
         )
     }

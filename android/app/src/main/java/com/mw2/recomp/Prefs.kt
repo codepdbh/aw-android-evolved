@@ -461,6 +461,11 @@ class Prefs(context: Context) {
             .coerceIn(0, AimWhenFiring.MAX_DELAY_MILLIS.toInt())
         set(value) = store.edit().putInt(KEY_AIM_WHEN_FIRING_DELAY, value.coerceIn(0, AimWhenFiring.MAX_DELAY_MILLIS.toInt())).apply()
 
+    /** How the on-screen pad is drawn: [CONTROLS_ICONS] (ControlIcons) or [CONTROLS_XBOX], a pad's letters and colours. */
+    var controlStyle: Int
+        get() = store.getInt(KEY_CONTROL_STYLE, CONTROLS_ICONS).coerceIn(CONTROLS_ICONS, CONTROLS_XBOX)
+        set(value) = store.edit().putInt(KEY_CONTROL_STYLE, value.coerceIn(CONTROLS_ICONS, CONTROLS_XBOX)).apply()
+
     /** The movement stick appears where the left thumb first touches the left side of the screen (MoveStick). */
     var floatingStick: Boolean
         get() = store.getBoolean(KEY_FLOATING_STICK, false)
@@ -554,6 +559,17 @@ class Prefs(context: Context) {
         set(value) {
             store.edit().putString(KEY_INSTALL_DISC_IMAGE, value).commit()
         }
+
+    /** The folder with the install disc's packages when the game is played from a folder of the player's (GameFolder); else empty. */
+    var packageFolder: String
+        get() = store.getString(KEY_PACKAGE_FOLDER, "") ?: ""
+        set(value) {
+            store.edit().putString(KEY_PACKAGE_FOLDER, value).commit()
+        }
+
+    /** What the install disc's packages are read from when they are not beside the game folder: its image, or [packageFolder] while they are there. */
+    val installDiscSource: String
+        get() = installDiscImage.ifEmpty { packageFolder.takeIf { it.isNotEmpty() && GameFolder.hasPackages(java.io.File(it)) }.orEmpty() }
 
     /**
      * Whether the player chose, on the install screen, to copy the game
@@ -880,6 +896,9 @@ class Prefs(context: Context) {
         private const val KEY_TAP_TO_FIRE = "tapToFire"
         private const val KEY_AIM_WHEN_FIRING = "aimWhenFiring"
         private const val KEY_AIM_WHEN_FIRING_DELAY = "aimWhenFiringDelay"
+        const val CONTROLS_ICONS = 0
+        const val CONTROLS_XBOX = 1
+        private const val KEY_CONTROL_STYLE = "controlStyle"
         private const val KEY_FLOATING_STICK = "floatingStick"
         private const val KEY_AUTO_SPRINT = "autoSprint"
         private const val KEY_GYRO_MODE = "gyroMode"
@@ -896,6 +915,7 @@ class Prefs(context: Context) {
         private const val KEY_GAME_DIR = "gameDirectory"
         private const val KEY_DISC_IMAGE = "discImage"
         private const val KEY_INSTALL_DISC_IMAGE = "installDiscImage"
+        private const val KEY_PACKAGE_FOLDER = "packageFolder"
         private const val KEY_INSTALL_BY_COPY = "installByCopy"
         private const val KEY_CHOSEN_IMAGE = "chosenImage"
         private const val KEY_UPDATE_CODE_BATTERY = "updateCodeBattery"

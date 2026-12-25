@@ -296,7 +296,7 @@ class InstallActivity : AppCompatActivity() {
                 getString(
                     R.string.chosen_two,
                     discLabel(source, safelyInstalled(gameDirectory())),
-                    discLabel(installDisc, !Title.installDiscMissing(target, prefs.installDiscImage)),
+                    discLabel(installDisc, !Title.installDiscMissing(target, prefs.installDiscSource)),
                 )
             }
         }
@@ -576,7 +576,7 @@ class InstallActivity : AppCompatActivity() {
             if (Title.isAw) {
                 val other = when {
                     !safelyInstalled(target) -> R.string.aw_game_disc_needed
-                    Title.installDiscMissing(target.absolutePath, prefs.installDiscImage) -> R.string.aw_install_disc_needed
+                    Title.installDiscMissing(target.absolutePath, prefs.installDiscSource) -> R.string.aw_install_disc_needed
                     else -> null
                 }
                 if (other != null) {
