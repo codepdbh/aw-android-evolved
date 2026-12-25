@@ -47,6 +47,20 @@ class MoveStickTest {
     }
 
     @Test
+    fun theOriginStaysUntilTheFingerIsPastTheEdgeAndThenFollows() {
+        MoveStick.follow(390f, 300f, 300f, 300f, 100f, out)
+        assertEquals(300f, out[0], 1e-3f)
+        assertEquals(300f, out[1], 1e-3f)
+        MoveStick.follow(600f, 300f, 300f, 300f, 100f, out)     // 300 px to the right
+        assertEquals(490f, out[0], 1e-3f)
+        assertEquals(300f, out[1], 1e-3f)
+        // From there half of the travel back is half the way round, not a wait to cross the first centre.
+        val push = FloatArray(2)
+        MoveStick.deflection(440f, 300f, out[0], out[1], 100f, push)
+        assertEquals(-0.5f, push[0], 1e-3f)
+    }
+
+    @Test
     fun aFloatingStickTakesTheSideItRestsIn() {
         // Resting on the left (default layout): the left half takes it, the right half is the look area.
         assertTrue(MoveStick.onMovementSide(10f, 1920f, 0.13f))

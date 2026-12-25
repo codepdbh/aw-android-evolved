@@ -606,6 +606,14 @@
 #define T_AimAssist_UpdateInput 827D1B80   // (input, output)
 #define T_DATA_AimAssistState     0x82986EA0u
 #define T_AIMASSIST_FOV_SCALE     T_AIM_TURN_RATE_SCALE
+// Its stick's part, which the on-screen aim stick's turn stands in for: the
+// rates at which the stick turns the view, and what they are multiplied by
+// near a target. In the state: how far the sights are up, and the word that
+// is 2 while the stick does not turn the view.
+#define T_AimAssist_ApplyTurnRates 827D1830   // (input, output)
+#define T_AimAssist_Slowdown       827D1730   // (input, pitch's factor, yaw's)
+#define T_AIMASSIST_SIGHTS        268u
+#define T_AIMASSIST_LOOK_STATE    1192u
 
 #elif defined(AW_TITLE)
 
@@ -808,6 +816,11 @@
 #define T_AimAssist_UpdateInput 82108970   // (input, output)
 #define T_DATA_AimAssistState     0x828372B0u
 #define T_AIMASSIST_FOV_SCALE     T_AIM_TURN_RATE_SCALE
+// The stick's part of it, as the multiplayer's block has it.
+#define T_AimAssist_ApplyTurnRates 82107FC8   // (input, output)
+#define T_AimAssist_Slowdown       82107E90   // (input, pitch's factor, yaw's)
+#define T_AIMASSIST_SIGHTS        284u
+#define T_AIMASSIST_LOOK_STATE    1252u
 
 // The job worker on hardware thread 1 and the menus' lock (aw_gate_job.cpp).
 // Job 34 of the workers' table, the menus' Lua collection: (a pointer, passed

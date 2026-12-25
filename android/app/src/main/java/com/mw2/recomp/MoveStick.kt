@@ -30,6 +30,26 @@ object MoveStick {
     }
 
     /**
+     * Where a stick's centre is once the finger is at ([fingerX], [fingerY]):
+     * ([originX], [originY]) while the finger is near enough, and drawn along
+     * behind it once it is past the edge, in [out]. A thumb slides further
+     * than it means to, and without this it has to come all the way back over
+     * the edge before the stick turns the other way.
+     */
+    fun follow(fingerX: Float, fingerY: Float, originX: Float, originY: Float, radius: Float, out: FloatArray) {
+        val dx = fingerX - originX
+        val dy = fingerY - originY
+        val length = hypot(dx, dy)
+        val reach = radius * FOLLOW_AT
+        val keep = if (length > reach) reach / length else 1f
+        out[0] = fingerX - dx * keep
+        out[1] = fingerY - dy * keep
+    }
+
+    /** A little past the edge, so that a thumb resting at it keeps the stick at full. */
+    private const val FOLLOW_AT = 1.1f
+
+    /**
      * Whether a touch at [x] is on the movement stick's side of a screen
      * [width] wide, which is the half its resting place is in: the same rule
      * that makes the other half the look area. A floating stick takes the

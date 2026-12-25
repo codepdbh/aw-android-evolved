@@ -26,6 +26,7 @@
 #include "../gpu/vulkan/renderer_state.h"
 #include "../console.h"
 #include "../adaptive.h"
+#include "../mouse_look.h"
 #include "../frame_rate.h"
 #include "../live_options.h"
 #include "../online/service.h"
@@ -580,6 +581,12 @@ MW2_NATIVE(void, nativeLookSettings)(JNIEnv*, jobject, jfloat degreesX, jfloat d
                                      jfloat sightsFactor, jint gyroMode)
 {
     android::input::SetLookSettings(degreesX, degreesY, sightsFactor, gyroMode);
+}
+
+MW2_NATIVE(void, nativeStickSettings)(JNIEnv*, jobject, jfloat speed, jfloat aiming, jfloat curve)
+{
+    mouse_look::SetStickSettings(std::clamp(float(speed), 0.1f, 5.0f), std::clamp(float(aiming), 0.1f, 4.0f),
+                                 std::clamp(float(curve), 1.0f, 4.0f));
 }
 
 MW2_NATIVE(void, nativePadState)(JNIEnv*, jobject, jint user, jint buttons, jint leftTrigger,

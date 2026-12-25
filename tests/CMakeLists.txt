@@ -421,6 +421,15 @@ add_executable(post-scene-test
 target_include_directories(post-scene-test PRIVATE "${MW2_RUNTIME}")
 add_test(NAME post-scene COMMAND post-scene-test)
 
+# ---- the on-screen sticks ------------------------------------------------------
+# What a thumb's push on the glass is worth (runtime/aim_stick.h): no dead zone
+# past the thumb's own wobble, a turn that grows with the push and never jumps,
+# diagonals that hold neither axis back, the edge's growing turn, the settings
+# as plain factors, and the stick the title is given for its own reading.
+add_executable(aim-stick-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/aim_stick_test.cpp")
+add_test(NAME aim-stick COMMAND aim-stick-test)
+
 # ---- what a frame of play gives the chip on the Switch -------------------------
 # MW2_SCENE_DYNAMIC's pace (runtime/scene_pace.h): a window the chip held
 # nothing up of gives the chip its own period, one it held is its period less

@@ -34,10 +34,13 @@
 #include <ppc_recomp_shared.h>
 #include "title.h"
 #include "mouse_look.h"
+#include "aim_stick.h"
 #include "log.h"
 
+#include <algorithm>
 #include <bit>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <mutex>
 #include <utility>
@@ -74,6 +77,8 @@ namespace
         float exactRight = 0, exactDown = 0;    // a finger's and the gyroscope's
         long long since = 0;            // when the oldest of those was made
         Clock::time_point taken{};      // when the hook last looked
+        aim_stick::Push stick;          // the on-screen aim stick
+        aim_stick::Settings settings;
     } g;
 
     float Real(uint8_t* base, uint32_t address)
@@ -117,6 +122,99 @@ void mouse_look::TurnExactly(float right, float down, long long since)
     g.exactRight += right;
     g.exactDown += down;
 }
+
+void mouse_look::SetStick(float x, float y)
+{
+    std::lock_guard lock(g.lock);
+    g.stick = { x, y };
+}
+
+void mouse_look::SetStickSettings(float speed, float aiming, float curve)
+{
+    std::lock_guard lock(g.lock);
+    g.settings = { speed, aiming, curve };
+}
+
+#if defined(T_AimAssist_ApplyTurnRates) && defined(MW2_ANDROID)
+
+// The on-screen aim stick in the place of the title's stick. The title is
+// given the thumb's push as its stick all the same (android/input.cpp), so
+// everything it does because a stick is held it goes on doing -- the pull
+// towards a target, the menus -- and only the angle its rates turned the view
+// by is replaced, by the thumb's own (aim_stick.h).
+namespace
+{
+    // AimInput: the frame's length, the stick's two axes as the title reads
+    // them, each with the fastest it may turn (a turret's, or none).
+    constexpr uint32_t kInputSeconds = 0, kInputPitchAxis = 12, kInputPitchMost = 16, kInputYawMost = 28;
+
+    float g_slowPitch = 1.0f, g_slowYaw = 1.0f;     // the title's thread's alone
+}
+
+GUEST_HOOK(T_AimAssist_Slowdown)
+{
+    const uint32_t input = ctx.r3.u32, pitch = ctx.r4.u32, yaw = ctx.r5.u32;
+    GUEST_ORIG(T_AimAssist_Slowdown)(ctx, base);
+    if (LocalClient(base, input) != 0) return;
+    g_slowPitch = Real(base, pitch);
+    g_slowYaw = Real(base, yaw);
+}
+
+GUEST_HOOK(T_AimAssist_ApplyTurnRates)
+{
+    const uint32_t input = ctx.r3.u32, output = ctx.r4.u32;
+    aim_stick::Push stick;
+    aim_stick::Settings settings;
+    if (LocalClient(base, input) == 0)
+    {
+        std::lock_guard lock(g.lock);
+        stick = g.stick;
+        settings = g.settings;
+    }
+    static float edge = 0.0f;
+    if (stick.x == 0.0f && stick.y == 0.0f)
+    {
+        edge = 0.0f;
+        GUEST_ORIG(T_AimAssist_ApplyTurnRates)(ctx, base);
+        return;
+    }
+
+    const float pitch = Real(base, output + kOutputPitch), yaw = Real(base, output + kOutputYaw);
+    g_slowPitch = g_slowYaw = 1.0f;
+    GUEST_ORIG(T_AimAssist_ApplyTurnRates)(ctx, base);
+    if (PPC_LOAD_U32(T_DATA_AimAssistState + T_AIMASSIST_LOOK_STATE) == 2) return;     // no stick turns the view now
+
+    // Up is up, unless the title's Invert option says otherwise: the axis it
+    // reads then has the thumb's sign, and else the other.
+    static bool inverted = false;
+    const float axis = Real(base, input + kInputPitchAxis);
+    if (axis != 0.0f && std::fabs(stick.y) > 0.4f) inverted = (axis > 0.0f) == (stick.y > 0.0f);
+
+    float zoom = Real(base, T_DATA_AimAssistState + T_AIMASSIST_FOV_SCALE);
+    if (!(zoom > 0.0f && zoom <= 4.0f)) zoom = 1.0f;
+    const float seconds = std::clamp(Real(base, input + kInputSeconds), 0.0f, 0.1f);
+    auto rate = aim_stick::Turn(stick, Real(base, T_DATA_AimAssistState + T_AIMASSIST_SIGHTS), zoom, seconds,
+                                settings, edge);
+    rate.right *= g_slowYaw;
+    rate.up *= g_slowPitch;
+    const float yawMost = Real(base, input + kInputYawMost), pitchMost = Real(base, input + kInputPitchMost);
+    if (yawMost > 0.0f) rate.right = std::clamp(rate.right, -yawMost, yawMost);
+    if (pitchMost > 0.0f) rate.up = std::clamp(rate.up, -pitchMost, pitchMost);
+
+    // MW2_TRACE_LOOK: the angle the title's own rates would have turned the
+    // view by in this frame, beside the one it was turned by.
+    static const bool trace = diag::Flag("MW2_TRACE_LOOK");
+    if (trace)
+        LOGI("look: stick %.3f %.3f for %.4f s: right %.4f up %.4f, the title's %.4f %.4f; slowed %.2f %.2f axis %.3f",
+             stick.x, stick.y, seconds, rate.right * seconds, rate.up * seconds,
+             yaw - Real(base, output + kOutputYaw), pitch - Real(base, output + kOutputPitch), g_slowYaw, g_slowPitch, axis);
+
+    PPC_STORE_U32(output + kOutputYaw, std::bit_cast<uint32_t>(yaw - rate.right * seconds));
+    PPC_STORE_U32(output + kOutputPitch,
+                  std::bit_cast<uint32_t>(pitch + (inverted ? rate.up : -rate.up) * seconds));
+}
+
+#endif
 
 GUEST_HOOK(T_AimAssist_UpdateInput)
 {
@@ -195,5 +293,7 @@ bool mouse_look::There() { return false; }
 void mouse_look::Turn(float, float) {}
 bool mouse_look::Taking() { return false; }
 void mouse_look::TurnExactly(float, float, long long) {}
+void mouse_look::SetStick(float, float) {}
+void mouse_look::SetStickSettings(float, float, float) {}
 
 #endif

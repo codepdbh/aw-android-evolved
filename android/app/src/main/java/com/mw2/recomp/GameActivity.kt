@@ -1689,6 +1689,9 @@ class GameActivity : AppCompatActivity(), NativeListener {
         NativeBridge.nativeLookSettings(
             sideways, sideways * prefs.touchLookVertical, prefs.touchLookAiming, prefs.gyroMode,
         )
+        NativeBridge.nativeStickSettings(
+            prefs.aimStickSpeed, prefs.aimStickAiming, Prefs.AIM_STICK_CURVES[prefs.aimStickCurve],
+        )
         // Which way each axis turns, for a finger and the gyroscope, and for
         // a controller's right stick (LookInvert).
         val invert = prefs.lookInvert
@@ -1702,6 +1705,30 @@ class GameActivity : AppCompatActivity(), NativeListener {
     /** The menu's page for looking by touch and by the gyroscope; each row is taken as it is changed. */
     private fun lookPage(): GameMenu.Page {
         val rows = mutableListOf<GameMenu.Row>()
+
+        val quick = (25..300 step 5).toList()
+        val slow = (25..200 step 5).toList()
+        rows.add(GameMenu.Choice(
+            getString(R.string.menu_aim_stick_speed), quick.map { getString(R.string.menu_percent, it) },
+            nearest(quick, (prefs.aimStickSpeed * 100f).roundToInt()),
+        ) {
+            prefs.aimStickSpeed = quick[it] / 100f
+            applyLook()
+        })
+        rows.add(GameMenu.Choice(
+            getString(R.string.menu_aim_stick_aiming), slow.map { getString(R.string.menu_percent, it) },
+            nearest(slow, (prefs.aimStickAiming * 100f).roundToInt()),
+        ) {
+            prefs.aimStickAiming = slow[it] / 100f
+            applyLook()
+        })
+        rows.add(GameMenu.Choice(
+            getString(R.string.aim_stick_curve), resources.getStringArray(R.array.aim_stick_curves).toList(),
+            prefs.aimStickCurve,
+        ) {
+            prefs.aimStickCurve = it
+            applyLook()
+        })
 
         val speeds = (TouchLook.MIN_DEGREES_PER_CM.toInt()..20).toList() +
             (22..TouchLook.MAX_DEGREES_PER_CM.toInt() step 2).toList()

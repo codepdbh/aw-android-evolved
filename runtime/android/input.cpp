@@ -25,6 +25,7 @@
 #include "android.h"
 #include "../log.h"
 #include "../mouse_look.h"
+#include "../aim_stick.h"
 
 #include <algorithm>
 #include <atomic>
@@ -163,10 +164,21 @@ namespace android::input::detail
     void SetRumbleSink(void (*sink)(uint32_t, uint16_t, uint16_t)) { g_rumble = sink; }
 }
 
+// The on-screen sticks go to the title past its dead zone, which glass has no
+// use for (aim_stick.h), and the aim stick's own push to the view as well.
 void android::input::SetTouchPad(const Pad& pad)
 {
+    auto given = [](int16_t& x, int16_t& y)
+    {
+        const auto push = aim_stick::ForTitle({ float(x) / 32767.0f, float(y) / 32767.0f });
+        x = int16_t(std::lround(push.x * 32767.0f));
+        y = int16_t(std::lround(push.y * 32767.0f));
+    };
+    mouse_look::SetStick(float(pad.rightX) / 32767.0f, float(pad.rightY) / 32767.0f);
     std::lock_guard lock(g_touch.lock);
     g_touch.pad = pad;
+    given(g_touch.pad.leftX, g_touch.pad.leftY);
+    given(g_touch.pad.rightX, g_touch.pad.rightY);
     g_touch.connected = true;
 }
 

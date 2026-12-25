@@ -428,6 +428,21 @@ class Prefs(context: Context) {
         get() = store.getFloat(KEY_TOUCH_LOOK_AIMING, 1.0f)
         set(value) = store.edit().putFloat(KEY_TOUCH_LOOK_AIMING, value.coerceIn(0.25f, 2.0f)).apply()
 
+    /** The on-screen aim stick's speed: 1 is a turn of 300 degrees a second at the edge (runtime/aim_stick.h). */
+    var aimStickSpeed: Float
+        get() = store.getFloat(KEY_AIM_STICK_SPEED, 1.0f)
+        set(value) = store.edit().putFloat(KEY_AIM_STICK_SPEED, value.coerceIn(0.25f, 3.0f)).apply()
+
+    /** The share of it down the sights, besides what the sight's own zoom takes. */
+    var aimStickAiming: Float
+        get() = store.getFloat(KEY_AIM_STICK_AIMING, 1.0f)
+        set(value) = store.edit().putFloat(KEY_AIM_STICK_AIMING, value.coerceIn(0.25f, 2.0f)).apply()
+
+    /** The aim stick's response, an index of [AIM_STICK_CURVES]: even, balanced, or finest near the middle. */
+    var aimStickCurve: Int
+        get() = store.getInt(KEY_AIM_STICK_CURVE, 1).coerceIn(AIM_STICK_CURVES.indices)
+        set(value) = store.edit().putInt(KEY_AIM_STICK_CURVE, value.coerceIn(AIM_STICK_CURVES.indices)).apply()
+
     /**
      * Looking left and right turned round, for a finger on the look area and
      * for the gyroscope (LookInvert). Up and down is the next one; a
@@ -914,6 +929,12 @@ class Prefs(context: Context) {
         const val CONTROLS_XBOX = 1
         private const val KEY_CONTROL_STYLE = "controlStyle"
         private const val KEY_FLOATING_STICK = "floatingStick"
+        private const val KEY_AIM_STICK_SPEED = "aimStickSpeed"
+        private const val KEY_AIM_STICK_AIMING = "aimStickAiming"
+        private const val KEY_AIM_STICK_CURVE = "aimStickCurve"
+
+        /** What the aim stick's push is raised to, for each choice of [aimStickCurve]. */
+        val AIM_STICK_CURVES = floatArrayOf(1.0f, 1.6f, 2.2f)
         private const val KEY_AUTO_SPRINT = "autoSprint"
         private const val KEY_GYRO_MODE = "gyroMode"
         private const val KEY_GYRO_SENSITIVITY = "gyroSensitivity"

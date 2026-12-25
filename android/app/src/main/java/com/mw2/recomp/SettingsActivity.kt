@@ -100,6 +100,7 @@ class SettingsActivity : AppCompatActivity() {
             R.id.resolution_label, R.id.render_scale_label, R.id.detail_label, R.id.fps_limit_label,
             R.id.sun_shadows_label, R.id.scene_label, R.id.driver_label, R.id.fov_label, R.id.texture_label,
             R.id.touch_look_label, R.id.touch_look_vertical_label, R.id.touch_look_aiming_label, R.id.gyro_label,
+            R.id.aim_stick_speed_label, R.id.aim_stick_aiming_label, R.id.aim_stick_curve_label,
             R.id.gyro_sensitivity_label, R.id.bot_count_label, R.id.bot_skill_label,
             R.id.match_gravity_label, R.id.match_speed_label, R.id.match_jump_label,
         )
@@ -325,6 +326,28 @@ class SettingsActivity : AppCompatActivity() {
         switch(R.id.invert_horizontal, prefs.invertLookHorizontal) { prefs.invertLookHorizontal = it }
         switch(R.id.invert_vertical, prefs.invertLookVertical) { prefs.invertLookVertical = it }
         switch(R.id.invert_pad_horizontal, prefs.invertPadHorizontal) { prefs.invertPadHorizontal = it }
+
+        // The on-screen aim stick (runtime/aim_stick.h): 25 to 300 percent
+        // in steps of five, 25 to 200 down the sights, and its response.
+        slider(
+            R.id.aim_stick_speed, R.id.aim_stick_speed_label,
+            55, ((prefs.aimStickSpeed * 100f).roundToInt() - 25) / 5,
+            { getString(R.string.aim_stick_speed, 25 + it * 5) },
+            { prefs.aimStickSpeed = (25 + it * 5) / 100f },
+        )
+        slider(
+            R.id.aim_stick_aiming, R.id.aim_stick_aiming_label,
+            35, ((prefs.aimStickAiming * 100f).roundToInt() - 25) / 5,
+            { getString(R.string.aim_stick_aiming, 25 + it * 5) },
+            { prefs.aimStickAiming = (25 + it * 5) / 100f },
+        )
+        val curves = resources.getStringArray(R.array.aim_stick_curves)
+        slider(
+            R.id.aim_stick_curve, R.id.aim_stick_curve_label,
+            curves.size - 1, prefs.aimStickCurve,
+            { getString(R.string.aim_stick_curve_value, curves[it]) },
+            { prefs.aimStickCurve = it },
+        )
 
         // Looking by touch (TouchLook.kt): degrees for a centimetre of
         // glass, with what that comes to on this screen beside it.

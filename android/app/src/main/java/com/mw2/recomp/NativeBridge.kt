@@ -167,6 +167,13 @@ object NativeBridge {
         gyroMode: Int,
     )
 
+    /**
+     * The on-screen aim stick: its speed, the share of it while aiming, and
+     * the power its push is raised to (1 is a straight line, more is finer
+     * near the middle; runtime/aim_stick.h). Taken at once.
+     */
+    external fun nativeStickSettings(speed: Float, aiming: Float, curve: Float)
+
     external fun nativePadState(
         user: Int,
         buttons: Int,

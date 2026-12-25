@@ -82,6 +82,11 @@ class TouchOverlayView @JvmOverloads constructor(
 
     // The movement stick of Prefs.floatingStick sits where its finger first came down: id -> x, y in pixels.
     private val floatOrigins = HashMap<String, FloatArray>()
+
+    // Where each stick's push is measured from while a finger has it: id -> x, y in pixels. The movement
+    // stick's is its middle. The aim stick's is where the thumb came down, so that touching it does not turn
+    // the view. Either is drawn along by a thumb that goes past the edge (MoveStick.follow).
+    private val pushOrigins = HashMap<String, FloatArray>()
     private val pushScratch = FloatArray(2)
 
     /**
@@ -310,6 +315,7 @@ class TouchOverlayView @JvmOverloads constructor(
         claims.clear()
         stickPositions.clear()
         floatOrigins.clear()
+        pushOrigins.clear()
         dpadBits.clear()
         held.clear()
         // Toggles survive a pause -- a player who was aiming down sights
@@ -454,6 +460,7 @@ class TouchOverlayView @JvmOverloads constructor(
                 ControlKind.STICK -> {
                     stickPositions.remove(element.id)
                     floatOrigins.remove(element.id)
+                    pushOrigins.remove(element.id)
                 }
                 ControlKind.DPAD -> dpadBits.remove(element.id)
                 else -> {
@@ -514,10 +521,19 @@ class TouchOverlayView @JvmOverloads constructor(
     }
 
     private fun moveStick(element: ControlElement, x: Float, y: Float) {
-        val origin = floatOrigins[element.id]
-        MoveStick.deflection(
-            x, y, origin?.get(0) ?: centreX(element), origin?.get(1) ?: centreY(element), radius(element), pushScratch,
-        )
+        val floating = floatOrigins[element.id]
+        val origin = pushOrigins.getOrPut(element.id) {
+            when {
+                floating != null -> floating.copyOf()
+                isMovementStick(element) -> floatArrayOf(centreX(element), centreY(element))
+                else -> floatArrayOf(x, y)
+            }
+        }
+        // A stick made small is a smaller drawing, not a coarser stick.
+        val travel = if (isMovementStick(element)) radius(element) else max(radius(element), AIM_TRAVEL_DP * density)
+        MoveStick.follow(x, y, origin[0], origin[1], travel, origin)
+        if (floating != null) origin.copyInto(floating)
+        MoveStick.deflection(x, y, origin[0], origin[1], travel, pushScratch)
         stickPositions[element.id] = floatArrayOf(pushScratch[0], pushScratch[1])
     }
 
@@ -685,6 +701,8 @@ class TouchOverlayView @JvmOverloads constructor(
     companion object {
         /** How far a pressed thumb wobbles without meaning to move. */
         private const val TAP_SLOP_DP = 8f
+        /** How far the thumb goes from the aim stick's middle to its edge, at the least. */
+        private const val AIM_TRAVEL_DP = 56f
         private const val NANOS_PER_MILLI = 1_000_000L
 
         // Authentic Xbox 360 Color Palette

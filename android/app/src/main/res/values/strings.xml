@@ -792,4 +792,16 @@
     <string name="folder_not_game">No game was found in %1$s. Choose the folder that has default.xex and default_mp.xex, or the .iso files.</string>
     <string name="folder_no_packages">The campaign and multiplayer are in %1$s, but the install disc\'s content (41560914051BF3C0 and 4156091407406280) is missing. Put it in the same folder and choose it again.</string>
     <string name="folder_wrong_version">The game in %1$s is not a version this app supports (another region or edition).</string>
+    <string name="aim_stick_speed">Aim stick speed: %1$d%%</string>
+    <string name="aim_stick_aiming">Aim stick down the sights: %1$d%% of its speed</string>
+    <string name="aim_stick_curve">Aim stick response</string>
+    <string name="aim_stick_curve_value">Aim stick response: %1$s</string>
+    <string name="aim_stick_hint">The on-screen right stick. It answers from the first movement of the thumb, from wherever the thumb came down, and turns faster while held at its edge. Fine gives small corrections more of its travel.</string>
+    <string name="menu_aim_stick_speed">Aim stick speed</string>
+    <string name="menu_aim_stick_aiming">Aim stick down the sights</string>
+    <string-array name="aim_stick_curves">
+        <item>Even</item>
+        <item>Balanced</item>
+        <item>Fine</item>
+    </string-array>
 </resources>

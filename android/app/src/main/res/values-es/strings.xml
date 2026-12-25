@@ -726,4 +726,16 @@
     <string name="folder_not_game">No se encontró el juego en %1$s. Elige la carpeta que tiene default.xex y default_mp.xex, o los archivos .iso.</string>
     <string name="folder_no_packages">La campaña y el multijugador están en %1$s, pero falta el contenido del disco de instalación (41560914051BF3C0 y 4156091407406280). Ponlo en la misma carpeta y vuelve a elegirla.</string>
     <string name="folder_wrong_version">El juego de %1$s no es una versión compatible con esta app (otra región o edición).</string>
+    <string name="aim_stick_speed">Velocidad del joystick de apuntar: %1$d%%</string>
+    <string name="aim_stick_aiming">Joystick al apuntar con la mira: %1$d%% de su velocidad</string>
+    <string name="aim_stick_curve">Respuesta del joystick de apuntar</string>
+    <string name="aim_stick_curve_value">Respuesta del joystick de apuntar: %1$s</string>
+    <string name="aim_stick_hint">El joystick derecho de la pantalla. Responde desde el primer movimiento del pulgar, partiendo de donde lo apoyes, y gira más rápido mientras lo mantienes en el borde. Con «Fina», las correcciones pequeñas tienen más recorrido.</string>
+    <string name="menu_aim_stick_speed">Velocidad del joystick de apuntar</string>
+    <string name="menu_aim_stick_aiming">Joystick al apuntar con la mira</string>
+    <string-array name="aim_stick_curves">
+        <item>Directa</item>
+        <item>Equilibrada</item>
+        <item>Fina</item>
+    </string-array>
 </resources>

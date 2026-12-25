@@ -25,4 +25,13 @@ namespace mouse_look
     // was made, on the steady clock in nanoseconds, for MW2_TRACE_LOOK.
     // From any thread.
     void TurnExactly(float right, float down, long long since);
+
+    // The on-screen aim stick (aim_stick.h): where the thumb has it, to the
+    // right and upwards, 1 at the edge, and the player's settings for it. In
+    // an executable whose turn rates have been found it turns the view by
+    // its own rates in the place of the title's, which keeps its slowing near
+    // a target and the rest of its aim assist; in any other the title's stick
+    // is all there is. From any thread.
+    void SetStick(float x, float y);
+    void SetStickSettings(float speed, float aiming, float curve);
 }
