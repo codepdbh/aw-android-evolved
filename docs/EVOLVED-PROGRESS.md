@@ -10,23 +10,44 @@ Cada línea dice qué se comprobó y cómo. Lo que no se ha probado, lo dice.
 | App propia (`com.androidevolved.aw`) | Compila y pasa sus pruebas unitarias |
 | Launcher | Probado en el Redmi Note 8: configuración, permisos y arranque |
 | Elegir la carpeta del juego y jugar desde ella sin copiarla | Probado en el Redmi Note 8 |
-| Controles táctiles con iconos | Se muestran y responden en el juego. El editor de posición, tamaño y transparencia y la cámara con el joystick derecho están compilados; sin comprobar en el teléfono |
+| Controles táctiles con iconos | Probados en el teléfono: gatillo, X, clic del joystick derecho, y el joystick derecho mueve la cámara |
+| Editor de controles | Probado: el botón del lápiz lo abre, los botones se arrastran, la posición se conserva al reiniciar y se puede restablecer. Los deslizadores de tamaño y transparencia aparecen; su efecto no se ha comprobado |
 | Imagen en la partida | Correcta. Antes salía negra: ver abajo |
-| Redmi Note 8 (Snapdragon 665, Adreno 610) | Arranca y se juega con Turnip (su driver de fábrica, 512.502, no tiene *descriptor indexing*). **Todavía no llega a 30 fps** en la escena medida |
+| Campaña en el Redmi Note 8 | Se juega con Turnip (su driver de fábrica, 512.502, no tiene *descriptor indexing*). Solo se ha jugado el comienzo de Seúl |
+| Multijugador en el Redmi Note 8 | Arranca en español. Una partida de duelo por equipos en Retreat con 6 bots se jugó dos minutos sin cierres. Por internet, sin probar |
 
 ## Rendimiento en el Redmi Note 8
 
-Cápsula del comienzo de Seúl, 25 de diciembre de 2026. La escena 3D se dibuja
-al 58 % de 832x480 en todas las filas.
+25 de diciembre de 2026, con los ajustes de fábrica de la app. La escena 3D
+baja de resolución cuando el chip gráfico va tarde: hasta el 50 % de 832x480,
+y hasta el 42 % solo si aun así no llega a 30 fps.
 
-| Configuración | fps | GPU por fotograma |
-|---|---|---|
-| Sin los ahorros de abajo | 16-17 | 60 ms |
-| `MW2_VIEW_CULL`, `MW2_POST_SCENE`, `MW2_CHIP_CUTS`, `MW2_POST=light`, `MW2_LOD_BIAS=4` | 22-24 | 38-45 ms |
-| Lo mismo dibujando directo a memoria (`TU_DEBUG=sysmem`) | 24-26 | 36-42 ms |
+| Escena | fps por segundo |
+|---|---|
+| Cápsula del comienzo de Seúl, la más pesada medida | mediana 31-32; 43 de 45 segundos a 30 o más, mínimo 27 |
+| Ciudad bajo ataque (medido antes del paso del 42 %) | mediana 31, de 30 a 34 tras el primer segundo |
+| Andar, girar y disparar en interiores (ídem) | de 30 a 52 |
+| Multijugador, Retreat, 6 bots | de 32 a 55 |
+| Multijugador, primera vez que se ve un efecto | baja a 21-29 unos segundos mientras se compilan sus shaders |
 
-Los 30-38 fps medidos antes del arreglo de la imagen negra no valen: faltaba
-la mayor parte de la escena.
+La misma cápsula daba 16-17 fps sin los ahorros de `ApplyMemoryDefaults`
+(`runtime/android/perf.cpp`). El coste es sobre todo de vértices, por eso
+bajar la resolución ayuda poco. No dieron nada apreciable: anisotropía 1,
+`TU_DEBUG=sysmem` y los ajustes de niebla, luces y efectos del motor.
+
+## Copias con los idiomas renombrados
+
+Hay copias españolas cuyos `spa_*.ff` se llaman `eng_*.ff`. La campaña los
+carga, pero los del multijugador van firmados con su nombre original y el juego
+salía a los pocos segundos. `runtime/aw_localised_names.cpp` admite que
+cambien las tres letras del idioma; el resumen y la firma se siguen
+comprobando.
+
+## Red
+
+El multijugador empieza en red local. Jugar por internet se elige en Ajustes
+y usa por defecto el servidor del proyecto original, `mw3.yassin.app`. Los
+informes de rendimiento a ese servidor están desactivados.
 
 ## La imagen negra
 

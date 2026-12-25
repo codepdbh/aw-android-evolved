@@ -236,9 +236,11 @@ namespace vk::renderer::detail
         if (const uint64_t room = diag::Number("MW2_SCENE_ROOM"); room && room <= 100)
             scene.room = double(room) / 100.0;
         // MW2_SCENE_LEAST=<percent>: how small the scene may be drawn, 58 unless
-        // said; 50 lets it take one step more.
+        // said; 50 lets it take one step more, and 42 two.
         if (const uint64_t least = env::Number("MW2_SCENE_LEAST"); least && least < 58)
-            scene.last = State::Scene::kLevels - 1;
+            while (scene.last + 1 < State::Scene::kLevels &&
+                   State::Scene::kShares[scene.last + 1] * 100.0f > float(least) - 0.5f)
+                scene.last++;
         Draw(0);
         if (fixed)
         {
@@ -361,12 +363,16 @@ namespace vk::renderer::detail
 #ifdef MW2_ANDROID
         atFull *= android::perf::AdrenoClockShare();
 #endif
-        // The step under 58% (MW2_SCENE_LEAST) is for holding 30 frames a
-        // second alone: taken while they come slower, given back once the
-        // step above would keep them.
+        // The steps under 58% (MW2_SCENE_LEAST) are for holding 30 frames a
+        // second alone: 50% is taken while they come slower than 31, 42%
+        // while they come slower than 30.5 all the same, and each is given
+        // back once the step above would keep them.
         constexpr double kThirty = 32e6;
-        constexpr uint32_t kLeast = State::Scene::kLevels - 1;
-        const uint32_t last = scene.last == kLeast && window.periodNs <= kThirty ? kLeast - 1 : scene.last;
+        constexpr double kUnderThirty = 32.8e6;
+        constexpr uint32_t kUsual = State::Scene::kUsual;
+        const uint32_t slow = window.periodNs <= kThirty ? kUsual
+            : window.periodNs <= kUnderThirty || scene.level <= kUsual ? kUsual + 1 : State::Scene::kLevels - 1;
+        const uint32_t last = std::min(scene.last, slow);
         if ((taken > 0.97 * given || atFull > 0.90 * given) && scene.level < last)
         {
             // The sun's shadows before the scene's pixels, where they are the
@@ -408,7 +414,7 @@ namespace vk::renderer::detail
             return;
         }
         // The step above, by what its pixels would add to the chip's time.
-        const double room = scene.level == kLeast ? 0.9 * std::max(given, kThirty) : scene.room * given;
+        const double room = scene.level > kUsual ? 0.9 * std::max(given, kThirty) : scene.room * given;
         scene.calm = Above(atFull, scene.level) < room ? scene.calm + 1 : 0;
         if (scene.calm >= kCalm << scene.upFails)
         {

@@ -313,8 +313,8 @@ void android::perf::ApplyMemoryDefaults()
     {
         setenv("MW2_POST", "light", 0);
         setenv("MW2_LOD_BIAS", "8", 0);
-        // One step smaller than 58% while 30 frames a second do not hold.
-        setenv("MW2_SCENE_LEAST", "50", 0);
+        // Up to two steps smaller than 58% while 30 frames a second do not hold.
+        setenv("MW2_SCENE_LEAST", "42", 0);
         // The twenty textures the title rewrites a frame, read together by the
         // reader threads at a segment's end as on the Switch, not one by one
         // on the renderer's thread where each is first bound: 12 ms of that

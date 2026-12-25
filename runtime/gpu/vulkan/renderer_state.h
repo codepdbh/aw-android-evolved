@@ -737,8 +737,9 @@ namespace vk::renderer::detail
             // down to.
             // Below them one more that is taken only where MW2_SCENE_LEAST asks
             // for it (`last`).
-            static constexpr float kShares[] = { 1.0f, 0.92f, 0.84f, 0.76f, 0.70f, 0.64f, 0.58f, 0.50f };
+            static constexpr float kShares[] = { 1.0f, 0.92f, 0.84f, 0.76f, 0.70f, 0.64f, 0.58f, 0.50f, 0.42f };
             static constexpr uint32_t kLevels = uint32_t(std::size(kShares));
+            static constexpr uint32_t kUsual = 6;   // 58%: the smallest unless MW2_SCENE_LEAST says less
             bool on = false;
             // MW2_SCENE_SHARE: no stepping, one step, or it and the whole
             // scene in turn every so many frames.
@@ -775,7 +776,7 @@ namespace vk::renderer::detail
             // one it held up (scene_pace::ChipHeld).
             bool sharpenRoom = false;
             uint64_t framesAt[kLevels]{};
-            uint32_t last = kLevels - 2;   // the smallest it steps down to
+            uint32_t last = kUsual;       // the smallest it steps down to
             // The sharper cutscene (loadboost::SharpScene): on now; the step
             // the scene had when it began, which it goes back to at its end;
             // whether a step up had to come down again in it; and its frames

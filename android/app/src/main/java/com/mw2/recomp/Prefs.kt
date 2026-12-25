@@ -808,11 +808,12 @@ class Prefs(context: Context) {
     /**
      * How the multiplayer reaches other players: NETWORK_ONLINE, through a
      * relay server; NETWORK_LAN, the local network only; NETWORK_OFF, no
-     * network at all.
+     * network at all. The local network until the player chooses: the relay is
+     * another project's server, and nothing connects to it unasked.
      */
     var networkMode: String
-        get() = (store.getString(KEY_NETWORK_MODE, NETWORK_ONLINE) ?: NETWORK_ONLINE)
-            .let { if (it in NETWORK_MODES) it else NETWORK_ONLINE }
+        get() = (store.getString(KEY_NETWORK_MODE, NETWORK_LAN) ?: NETWORK_LAN)
+            .let { if (it in NETWORK_MODES) it else NETWORK_LAN }
         set(value) = store.edit().putString(KEY_NETWORK_MODE, value).apply()
 
     /** The relay server, host or host:port (MW2_SERVER). */
@@ -861,7 +862,7 @@ class Prefs(context: Context) {
 
     companion object {
         /**
-         * The public relay every copy starts with, host or host:port (3074
+         * The public relay Online starts with, host or host:port (3074
          * without one): the one place it is written. The owner's homelab
          * runs it (docs/relay.md); a player may point Online at another.
          */
