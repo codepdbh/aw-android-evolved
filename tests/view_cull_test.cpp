@@ -30,6 +30,7 @@
 //   margin  a vertex beyond a plane by less than the bound keeps its run
 #include "../runtime/gpu/view_cull.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -469,6 +470,166 @@ int main(int argc, char** argv)
             }
         Check(same, "the indices", "another window than the lowest and the highest index named");
         Check(refuses, "the indices", "a list with the restart index in it is given a window");
+    }
+
+    // MW2_VIEW_CUT: a list in runs. Every run left out has all its vertices
+    // beyond one plane by the scan of them, a run that has one inside every
+    // plane is kept, and a list said to be inside has no vertex beyond any.
+    {
+        uint32_t state = 20261225u;
+        const auto next = [&] { state = state * 1664525u + 1013904223u; return state >> 8; };
+        const auto real = [&](double from, double to) { return float(from + (to - from) * double(next() % 100000) / 99999.0); };
+        gpu::view_cull::Element element;
+        element.stride = 5;
+        element.offset = 1;
+        element.format = 57;    // three floats
+        element.isSigned = true;
+        element.count = 3;
+        element.dwords = 3;
+        bool sound = true, read = true, whole = true, faced = true;
+        int left = 0, stays = 0, inside = 0, facing[2] = {}, single = 0;
+        bool lone = true;
+        for (int round = 0; round < 400; round++)
+        {
+            const bool wide = round & 1;
+            const uint32_t lowest = next() % 500, vertices = 60 + next() % 400, count = 3 * (1 + next() % 300);
+            const double spread = round % 5 ? 40.0 : 1.0;
+            std::vector<uint8_t> data(size_t(vertices) * 20);
+            for (uint32_t v = 0; v < vertices; v++)
+                for (uint32_t c = 0; c < 3; c++)
+                {
+                    // Along a path, so that a run is a small part of the list.
+                    // Every third list is a sheet a little uneven, wound one way.
+                    const bool sheet = round % 3 == 0;
+                    const double flat = c == 0 ? double(v / 3) + (v % 3 == 1 ? 1.0 : 0.0) : c == 1 ? (v % 3 == 2 ? 1.0 : 0.0)
+                                                                                         : 0.05 * double(v % 7);
+                    const float value = sheet ? float(flat * (spread > 1 ? 1.0 : 0.1))
+                                              : float(spread * std::sin(0.02 * v + 2.0 * c)) + real(-1, 1);
+                    uint32_t bits;
+                    std::memcpy(&bits, &value, 4);
+                    for (uint32_t b = 0; b < 4; b++) data[size_t(v) * 20 + 4 + c * 4 + b] = uint8_t(bits >> (8 * (3 - b)));
+                }
+            std::vector<uint8_t> list(size_t(count) * (wide ? 4 : 2));
+            std::vector<uint32_t> named(count);
+            for (uint32_t i = 0; i < count; i++)
+            {
+                named[i] = round % 3 == 0 ? i % (vertices - vertices % 3)
+                                          : std::min(vertices - 1, i * vertices / count + next() % 6);
+                const uint32_t value = named[i] + lowest, bytes = wide ? 4 : 2;
+                for (uint32_t b = 0; b < bytes; b++) list[size_t(i) * bytes + b] = uint8_t(value >> (8 * (bytes - 1 - b)));
+            }
+            gpu::view_cull::Map map{};
+            for (uint32_t i = 0; i < 3; i++)
+            {
+                map.x[i] = real(-1, 1); map.y[i] = real(-1, 1); map.w[i] = real(-1, 1);
+                map.bound[i] = 1e-5f;
+            }
+            map.x[3] = real(-9, 9); map.y[3] = real(-9, 9); map.w[3] = real(-5, 60); map.bound[3] = 1e-4f;
+            const uint8_t* const first = data.data() + 4;
+            constexpr uint32_t kRun = 24;
+            std::vector<gpu::view_cull::Box> runs;
+            std::vector<gpu::view_cull::Cone> cones;
+            read = read && gpu::view_cull::RunBoxes(element, first, lowest, 2, list.data(), count, wide, kRun, runs,
+                                                       &cones) &&
+                   runs.size() == (count + kRun - 1) / kRun && cones.size() == runs.size();
+            gpu::view_cull::Eye eye;
+            const bool seen = gpu::view_cull::EyeOf(map, 3, eye);
+            gpu::view_cull::Planes planes;
+            gpu::view_cull::PlanesFor(map, 3, planes);
+            // The same list by its triangles: what is left out is beyond a
+            // plane or of the side named, what is kept keeps its order.
+            for (uint8_t side = 0; side < 3; side++)
+            {
+                std::vector<gpu::view_cull::Place> places;
+                std::vector<uint32_t> corners(count);
+                read = read && gpu::view_cull::PlacesOf(map, element, first, vertices, 2, places);
+                if (!read) break;
+                const uint32_t made = gpu::view_cull::TrianglesIn(places, lowest, list.data(), count, wide, side, corners.data());
+                uint32_t at = 0;
+                for (uint32_t i = 0; i + 3 <= count; i += 3)
+                {
+                    if (at < made && corners[at] == named[i] && corners[at + 1] == named[i + 1] && corners[at + 2] == named[i + 2])
+                    {
+                        at += 3;
+                        continue;
+                    }
+                    single++;
+                    uint32_t beyond = 31;
+                    double p[3][3];
+                    for (uint32_t k = 0; k < 3; k++)
+                    {
+                        float e[4] = {};
+                        gpu::view_cull::Decode(element, first + size_t(named[i + k]) * 20, 2, e);
+                        beyond &= gpu::view_cull::Beyond(map, 3, e);
+                        const float* const rows[3] = { map.x, map.y, map.w };
+                        for (uint32_t c = 0; c < 3; c++)
+                            p[k][c] = double(rows[c][0]) * e[0] + double(rows[c][1]) * e[1] + double(rows[c][2]) * e[2] + rows[c][3];
+                    }
+                    const double area = p[0][2] * (p[1][0] * p[2][1] - p[2][0] * p[1][1]) +
+                                        p[1][2] * (p[2][0] * p[0][1] - p[0][0] * p[2][1]) +
+                                        p[2][2] * (p[0][0] * p[1][1] - p[1][0] * p[0][1]);
+                    lone = lone && (beyond || (side == 1 && area > 0) || (side == 2 && area < 0));
+                }
+                lone = lone && at == made;
+            }
+            for (uint32_t run = 0; read && run < runs.size(); run++)
+            {
+                uint32_t beyond = 31, any = 0;
+                for (uint32_t i = run * kRun; i < std::min(count, (run + 1) * kRun); i++)
+                {
+                    float e[4] = {};
+                    read = read && gpu::view_cull::Decode(element, first + size_t(named[i]) * 20, 2, e);
+                    const uint32_t planesOf = gpu::view_cull::Beyond(map, 3, e);
+                    beyond &= planesOf;
+                    any |= planesOf;
+                }
+                const bool out = gpu::view_cull::RunBeyond(planes, runs[run]);
+                const bool in = gpu::view_cull::RunInside(planes, runs[run]);
+                sound = sound && !(out && !beyond);
+                whole = whole && !(in && any);
+                for (int positive = 0; positive < 2 && seen; positive++)
+                {
+                    if (!gpu::view_cull::RunFaces(eye, positive != 0, runs[run], cones[run])) continue;
+                    facing[positive]++;
+                    for (uint32_t i = run * kRun; i + 3 <= std::min(count, (run + 1) * kRun); i += 3)
+                    {
+                        double p[3][3];
+                        for (uint32_t k = 0; k < 3; k++)
+                        {
+                            float e[4] = {};
+                            gpu::view_cull::Decode(element, first + size_t(named[i + k]) * 20, 2, e);
+                            p[k][0] = double(map.x[0]) * e[0] + double(map.x[1]) * e[1] + double(map.x[2]) * e[2] + map.x[3];
+                            p[k][1] = double(map.y[0]) * e[0] + double(map.y[1]) * e[1] + double(map.y[2]) * e[2] + map.y[3];
+                            p[k][2] = double(map.w[0]) * e[0] + double(map.w[1]) * e[1] + double(map.w[2]) * e[2] + map.w[3];
+                        }
+                        const double area = p[0][0] * (p[1][1] * p[2][2] - p[2][1] * p[1][2]) -
+                                            p[1][0] * (p[0][1] * p[2][2] - p[2][1] * p[0][2]) +
+                                            p[2][0] * (p[0][1] * p[1][2] - p[1][1] * p[0][2]);
+                        faced = faced && (positive ? area > -1e-4 : area < 1e-4);
+                    }
+                }
+                left += out;
+                inside += in;
+                stays += !out;
+            }
+        }
+        Check(read, "the runs", "a list's boxes are not made, or not as many as its runs");
+        Check(sound, "the runs", "a run with a vertex in view is left out");
+        Check(lone, "the triangles", "one in view and of a side that is drawn is left out, or the order is lost");
+        Check(single >= 5000, "the triangles", "too few left out to say");
+        Check(faced, "the runs", "a run said to face one way has a triangle that faces the other");
+        Check(facing[0] >= 50 && facing[1] >= 50, "the runs", "too few runs that face one way to say");
+        Check(whole, "the runs", "a run with a vertex beyond a plane is said to be inside");
+        Check(left >= 500 && stays >= 500 && inside >= 100, "the runs", "too few runs left out, kept or inside to say");
+        gpu::view_cull::Box none{};
+        for (uint32_t c = 0; c < 4; c++) { none.low[c] = -INFINITY; none.high[c] = INFINITY; }
+        gpu::view_cull::Map map{};
+        map.w[3] = -1.0f;
+        map.x[0] = 1.0f;
+        gpu::view_cull::Planes planes;
+        gpu::view_cull::PlanesFor(map, 3, planes);
+        Check(!gpu::view_cull::RunBeyond(planes, none) && !gpu::view_cull::RunInside(planes, none), "the runs",
+              "a run whose values are no numbers is left out or said to be inside");
     }
 
     // The file holds what it is said to.

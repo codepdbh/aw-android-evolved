@@ -300,6 +300,10 @@ void android::perf::ApplyMemoryDefaults()
     // draws outside the view (790,000 triangles a frame to 460,000) and the
     // colour table in the copy to the screen (5.4 ms to 2.2).
     setenv("MW2_VIEW_CULL", "1", 0);
+    // And of the draws partly in view, what of them is not: half of what the
+    // chip was handed in that pod was clipped away or faced away. 33.0 ms of
+    // the chip a frame to 28.7, and 31 frames a second to 34 (December 2026).
+    setenv("MW2_VIEW_CUT", "1", 0);
     setenv("MW2_POST_SCENE", "1", 0);
     setenv("MW2_CHIP_CUTS", "all", 0);
     // The renderer's own thread, measured on the Switch only.

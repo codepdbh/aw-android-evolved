@@ -1166,6 +1166,44 @@ namespace vk::renderer::detail
         return place;
     }
 
+    // The same for the runs of a list that may be in view (MW2_VIEW_CUT). The
+    // window is the whole list's: every index is inside it, and the restart
+    // index is not among them (IndexWindow has none for such a list).
+    DrawPlace WriteCutIndices(uint32_t address, bool wide, const DrawCut& cut)
+    {
+        const uint8_t* source = guest::Base() + guest::Fold(address);
+        DrawPlace place = wide ? PlaceInTable(cut.highest - cut.lowest, cut.lowest) : PlaceInTable(0, 0);
+        if (place.refused) return place;
+        place.indices = AllocateFrom(g.indexStream, cut.indices * 4, kIndexChunk, kArenaIndices);
+        if (place.indices == UINT32_MAX)
+        {
+            place.refused = kArenaFull;
+            return place;
+        }
+        uint32_t* out = reinterpret_cast<uint32_t*>(ArenaAt(place.indices));
+        const uint32_t first = place.slot << bindings::kTableIndexBits;
+        if (cut.corners)
+        {
+            // An entry of the table counts from the list's lowest for wide
+            // indices, and from the buffer's first vertex for the others.
+            const uint32_t base = first + (wide ? 0 : cut.lowest);
+            for (uint32_t i = 0; i < cut.indices; i++) out[i] = base + cut.corners[i];
+            return place;
+        }
+        for (uint32_t i = 0; i < cut.runCount; i++)
+        {
+            const IndexRun& run = cut.runs[i];
+            if (wide) EncodeIndices32(source + size_t(run.first) * 4, out, run.count, first, cut.lowest);
+            else
+            {
+                uint16_t low, high;
+                EncodeIndices16(source + size_t(run.first) * 2, out, run.count, first, low, high);
+            }
+            out += run.count;
+        }
+        return place;
+    }
+
     // A rectangle list's indices, made here: `a b c a c d` a rectangle, where
     // d is the corner WriteConstants puts after the vertices the title gave.
     DrawPlace WriteRectangleIndices(uint32_t rectangles)

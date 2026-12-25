@@ -1022,16 +1022,25 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
     // indices has, and nothing written to the index stream.
     CachedIndices kept{};
     bool keptIndices = false;
+    // Of a list partly in view, the runs that may be (MW2_VIEW_CUT).
+    const DrawCut* const cut = call.indexed && !g.drawRecord ? ViewCutOf() : nullptr;
+    const uint32_t drawnIndices = cut ? cut->indices : call.indexCount;
     if (call.indexed)
     {
         if (!call.indexAddress || !call.indexCount) { Skip("indexed draw with no indices"); return; }
         Stopwatch indices(g.indexNanoseconds);
-        keptIndices = !call.index32 && !g.drawRecord && IndicesKept(call.indexAddress, call.indexCount, kept);
+        keptIndices = !cut && !call.index32 && !g.drawRecord && IndicesKept(call.indexAddress, call.indexCount, kept);
         if (keptIndices)
         {
             lowestVertex = kept.lowest;
             highestVertex = kept.highest;
             place = PlaceInTable(0, 0);
+        }
+        else if (cut)
+        {
+            lowestVertex = cut->lowest;
+            highestVertex = cut->highest;
+            place = WriteCutIndices(call.indexAddress, call.index32, *cut);
         }
         else
             place = WriteIndices(call.indexAddress, call.indexCount, call.index32,
@@ -1585,7 +1594,7 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
             bound.indexType = indexType;
         }
         op.set |= DrawOp::kIndexed;
-        op.count = rectangles ? rectangles * 6 : call.indexCount;
+        op.count = rectangles ? rectangles * 6 : drawnIndices;
         if (keptIndices)
         {
             // Its own entry is its base vertex, so it is a hardware draw

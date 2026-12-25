@@ -9,6 +9,7 @@
 #include "vulkan/xenos_ucode.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <cstring>
@@ -1073,12 +1074,118 @@ namespace gpu::view_cull
         return count && high != 0xFFFF;
     }
 
+#if defined(__aarch64__)
+    namespace
+    {
+        // Three floats, or four whose last the rows do not read, big-endian a
+        // dword at a time: what nearly every model's positions are. The rows
+        // over one component are a column, so a vertex is three products.
+        bool Plain(const Element& element, uint32_t endian, const Map& rows)
+        {
+            Layout layout{};
+            return endian == 2 && LayoutOf(element.format, layout) && layout.kind == 1 &&
+                   (element.count == 3 ||
+                    (element.count == 4 && !rows.x[3] && !rows.y[3] && !rows.w[3] && !rows.bound[3]));
+        }
+
+        inline float32x4_t PlainElement(const uint8_t* at, bool four)
+        {
+            if (four) return vreinterpretq_f32_u8(vrev32q_u8(vld1q_u8(at)));
+            const uint32x2_t first = vreinterpret_u32_u8(vrev32_u8(vld1_u8(at)));
+            uint32_t last;
+            std::memcpy(&last, at + 8, 4);
+            return vreinterpretq_f32_u32(
+                vcombine_u32(first, vset_lane_u32(__builtin_bswap32(last), vdup_n_u32(0), 0)));
+        }
+
+        struct PlainRows
+        {
+            float32x4_t column[3], constant, bound;
+            float still;
+            uint32x4_t sign, bit;
+
+            PlainRows(const Map& rows, uint32_t count)
+            {
+                const auto of = [&](uint32_t i) {
+                    const float values[4] = { rows.x[i], rows.y[i], rows.w[i], 0.0f };
+                    return vld1q_f32(values);
+                };
+                for (uint32_t i = 0; i < 3; i++) column[i] = of(i);
+                constant = of(count);
+                const float bounds[4] = { rows.bound[0], rows.bound[1], rows.bound[2], 0.0f };
+                bound = vld1q_f32(bounds);
+                still = rows.bound[count];
+                const uint32_t signs[4] = { 0x80000000u, 0, 0x80000000u, 0 }, bits[4] = { 1, 2, 4, 8 };
+                sign = vld1q_u32(signs);
+                bit = vld1q_u32(bits);
+            }
+            // The planes the element is beyond, and its x, y and w in `p`:
+            // -x, x, -y and y, each less w, against the bound; behind apart.
+            uint32_t Beyond(float32x4_t e, float32x4_t& p) const
+            {
+                p = vfmaq_laneq_f32(constant, column[0], e, 0);
+                p = vfmaq_laneq_f32(p, column[1], e, 1);
+                p = vfmaq_laneq_f32(p, column[2], e, 2);
+                const float t = still + vaddvq_f32(vmulq_f32(bound, vabsq_f32(e)));
+                const float32x4_t xxyy = vreinterpretq_f32_u32(
+                    veorq_u32(vreinterpretq_u32_f32(vzip1q_f32(p, p)), sign));
+                const float32x4_t w = vdupq_laneq_f32(p, 2);
+                return vaddvq_u32(vandq_u32(vcgtq_f32(vsubq_f32(xxyy, w), vdupq_n_f32(t)), bit)) |
+                       (-vgetq_lane_f32(p, 2) > t ? 16u : 0u);
+            }
+        };
+
+        // Scan for such an element: the same answer and the same witnesses.
+        bool PlainScan(const Map& map, uint32_t count, const uint8_t* data, uint32_t vertices, size_t stride, Found& found)
+        {
+            const PlainRows plain(map, count);
+            uint32_t beyond = 31;
+            float32x4_t low = vdupq_n_f32(INFINITY), high = vdupq_n_f32(-INFINITY);
+            for (uint32_t v = 0; v < vertices; v++, data += stride)
+            {
+                const float32x4_t e = PlainElement(data, count == 4);
+                // A value that is no number stays, as FMIN and FMAX have it.
+                low = vminq_f32(low, e);
+                high = vmaxq_f32(high, e);
+                float32x4_t p;
+                const uint32_t still = beyond & plain.Beyond(e, p);
+                if (still == beyond) continue;
+                found.witnesses[found.witnessCount++] = v;
+                beyond = still;
+                if (!beyond)
+                {
+                    found.scanned = v + 1;
+                    return false;
+                }
+            }
+            found.scanned = vertices;
+            if (!vertices) return false;
+            float least[4], most[4];
+            vst1q_f32(least, low);
+            vst1q_f32(most, high);
+            bool finite = true;
+            for (uint32_t i = 0; i < count; i++)
+            {
+                finite = finite && std::isfinite(least[i]) && std::isfinite(most[i]);
+                found.box.low[i] = least[i];
+                found.box.high[i] = most[i];
+            }
+            found.boxed = finite;
+            return true;
+        }
+    }
+#endif
+
     bool AllOutside(const Map& map, const Element& element, const uint8_t* data, uint32_t vertices,
                     uint32_t endian, Found& found)
     {
         found.scanned = 0;
         found.witnessCount = 0;
         found.boxed = false;
+#if defined(__aarch64__)
+        if (Plain(element, endian, map))
+            return PlainScan(map, element.count, data, vertices, size_t(element.stride) * 4, found);
+#endif
         return Decoding(element, endian, [&](auto decode) {
             return Scan(map, element.count, data, vertices, element.stride * 4, found, decode);
         });
@@ -1132,6 +1239,314 @@ namespace gpu::view_cull
             if (least > 0.0) planes |= 1u << plane;
         }
         return planes;
+    }
+
+    bool RunBoxes(const Element& element, const uint8_t* data, uint32_t lowest, uint32_t endian,
+                  const uint8_t* indices, uint32_t count, bool wide, uint32_t run, std::vector<Box>& boxes,
+                  std::vector<Cone>* cones)
+    {
+        boxes.clear();
+        if (cones) cones->clear();
+        std::vector<std::array<double, 3>> normals;
+        if (!run) return false;
+        const uint32_t components = element.count;
+        const size_t stride = size_t(element.stride) * 4;
+        return Decoding(element, endian, [&](auto decode) {
+            boxes.reserve((count + run - 1) / run);
+            for (uint32_t from = 0; from < count; from += run)
+            {
+                Box box;
+                for (uint32_t c = 0; c < 4; c++) { box.low[c] = INFINITY; box.high[c] = -INFINITY; }
+                bool numbers = true;
+                const uint32_t end = std::min(count, from + run);
+                double corner[3][3] = {}, sum[3] = {};
+                normals.clear();
+                for (uint32_t i = from; i < end; i++)
+                {
+                    uint32_t vertex;
+                    if (wide)
+                    {
+                        std::memcpy(&vertex, indices + size_t(i) * 4, 4);
+                        vertex = __builtin_bswap32(vertex);
+                    }
+                    else
+                    {
+                        uint16_t narrow;
+                        std::memcpy(&narrow, indices + size_t(i) * 2, 2);
+                        vertex = __builtin_bswap16(narrow);
+                    }
+                    float e[4];
+                    decode(data + size_t(vertex - lowest) * stride, e);
+                    for (uint32_t c = 0; c < components; c++)
+                    {
+                        numbers = numbers && std::isfinite(e[c]);
+                        box.low[c] = e[c] < box.low[c] ? e[c] : box.low[c];
+                        box.high[c] = e[c] > box.high[c] ? e[c] : box.high[c];
+                    }
+                    if (!cones || components < 3) continue;
+                    const uint32_t at = (i - from) % 3;
+                    for (uint32_t c = 0; c < 3; c++) corner[at][c] = e[c];
+                    if (at != 2) continue;
+                    double u[3], v[3], n[3];
+                    for (uint32_t c = 0; c < 3; c++)
+                    {
+                        u[c] = corner[1][c] - corner[0][c];
+                        v[c] = corner[2][c] - corner[0][c];
+                    }
+                    n[0] = u[1] * v[2] - u[2] * v[1];
+                    n[1] = u[2] * v[0] - u[0] * v[2];
+                    n[2] = u[0] * v[1] - u[1] * v[0];
+                    const double size = std::sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2]);
+                    if (!(size > 0.0)) continue;    // no area from any side
+                    for (uint32_t c = 0; c < 3; c++) sum[c] += n[c] /= size;
+                    normals.push_back({ n[0], n[1], n[2] });
+                }
+                if (cones)
+                {
+                    Cone cone;
+                    const double size = std::sqrt(sum[0] * sum[0] + sum[1] * sum[1] + sum[2] * sum[2]);
+                    if (numbers && size > 0.0)
+                    {
+                        for (uint32_t c = 0; c < 3; c++) cone.axis[c] = float(sum[c] / size);
+                        double least = 1.0;
+                        for (const auto& n : normals)
+                            least = std::min(least, n[0] * cone.axis[0] + n[1] * cone.axis[1] + n[2] * cone.axis[2]);
+                        cone.cosine = float(least - 1e-5);
+                    }
+                    cones->push_back(cone);
+                }
+                if (!numbers)
+                    for (uint32_t c = 0; c < components; c++) { box.low[c] = -INFINITY; box.high[c] = INFINITY; }
+                boxes.push_back(box);
+            }
+            return true;
+        });
+    }
+
+    void PlanesFor(const Map& map, uint32_t count, Planes& planes)
+    {
+        planes.count = count;
+        const auto set = [&](uint32_t plane, uint32_t i, double value) {
+            if (i < count) planes.row[plane][i] = value;
+            else planes.constant[plane] = value;
+        };
+        for (uint32_t i = 0; i <= count; i++)
+        {
+            const double x = map.x[i], y = map.y[i], w = map.w[i];
+            set(0, i, -x - w);
+            set(1, i, x - w);
+            set(2, i, -y - w);
+            set(3, i, y - w);
+            set(4, i, -w);
+            if (i < count) planes.bound[i] = map.bound[i];
+        }
+        for (uint32_t plane = 0; plane < 5; plane++) planes.constant[plane] -= map.bound[count];
+    }
+
+    bool RunBeyond(const Planes& planes, const Box& box)
+    {
+        // BoxBeyond with the two folds of a component apart: the least of
+        // the line at either end, less the most the bound can be. That sum is
+        // never more than BoxBeyond's, so what it leaves out is out.
+        double slack = 0.0;
+        for (uint32_t i = 0; i < planes.count; i++)
+            slack += planes.bound[i] * std::max(std::fabs(double(box.low[i])), std::fabs(double(box.high[i])));
+        for (uint32_t plane = 0; plane < 5; plane++)
+        {
+            double least = planes.constant[plane] - slack;
+            for (uint32_t i = 0; i < planes.count; i++)
+            {
+                const double g = planes.row[plane][i];
+                least += g * double(g >= 0.0 ? box.low[i] : box.high[i]);
+            }
+            if (least > 0.0) return true;
+        }
+        return false;
+    }
+
+    bool EyeOf(const Map& map, uint32_t count, Eye& eye)
+    {
+        if (count < 3 || (count == 4 && (map.x[3] != 0.0f || map.y[3] != 0.0f || map.w[3] != 0.0f))) return false;
+        const float* const rows[3] = { map.x, map.y, map.w };
+        double m[3][3], side[3], sizes = 1.0;
+        for (uint32_t r = 0; r < 3; r++)
+        {
+            double size = 0.0;
+            for (uint32_t c = 0; c < 3; c++) { m[r][c] = rows[r][c]; size += m[r][c] * m[r][c]; }
+            side[r] = -double(rows[r][count]);
+            sizes *= std::sqrt(size);
+        }
+        const auto determinant = [](const double (&a)[3][3]) {
+            return a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) +
+                   a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+        };
+        const double whole = determinant(m);
+        if (!(std::fabs(whole) > 1e-4 * sizes)) return false;
+        for (uint32_t c = 0; c < 3; c++)
+        {
+            double with[3][3];
+            for (uint32_t r = 0; r < 3; r++)
+                for (uint32_t k = 0; k < 3; k++) with[r][k] = k == c ? side[r] : m[r][k];
+            eye.at[c] = determinant(with) / whole;
+            if (!std::isfinite(eye.at[c])) return false;
+        }
+        eye.turned = whole < 0.0;
+        return true;
+    }
+
+    bool RunFaces(const Eye& eye, bool positive, const Box& box, const Cone& cone)
+    {
+        // The area's sign is that of the determinant of the corners' x, y and
+        // w, which is the rows' own times normal . (corner - eye). The least
+        // of that over the cone's normals and the box's corners: along the
+        // line from the eye to the box's middle, turned by the cone's angle,
+        // less the box's half diagonal.
+        if (!(cone.cosine > 0.05f)) return false;
+        const double side = positive != eye.turned ? 1.0 : -1.0;
+        double along = 0.0, distance = 0.0, radius = 0.0;
+        for (uint32_t c = 0; c < 3; c++)
+        {
+            const double to = 0.5 * (double(box.low[c]) + double(box.high[c])) - eye.at[c];
+            const double half = 0.5 * (double(box.high[c]) - double(box.low[c]));
+            along += side * cone.axis[c] * to;
+            distance += to * to;
+            radius += half * half;
+        }
+        distance = std::sqrt(distance);
+        radius = std::sqrt(radius);
+        if (!(along > 0.0)) return false;
+        const double cosine = cone.cosine, sine = std::sqrt(std::max(0.0, 1.0 - cosine * cosine));
+        const double across = std::sqrt(std::max(0.0, distance * distance - along * along));
+        // A hundredth of the distance over: a face nearly edge on is left to
+        // the chip, whose corners are moved to a grid first.
+        return along * cosine - across * sine > radius + 0.01 * distance;
+    }
+
+    bool PlacesOf(const Map& map, const Element& element, const uint8_t* data, uint32_t vertices, uint32_t endian,
+                  std::vector<Place>& places)
+    {
+        if (places.size() < vertices) places.resize(vertices);
+        const uint32_t count = element.count;
+        const size_t stride = size_t(element.stride) * 4;
+        const Map rows = map;
+        Place* const out = places.data();
+#if defined(__aarch64__)
+        if (Plain(element, endian, rows))
+        {
+            const PlainRows plain(rows, count);
+            const uint8_t* at = data;
+            for (uint32_t v = 0; v < vertices; v++, at += stride)
+            {
+                float32x4_t p;
+                const uint32_t beyond = plain.Beyond(PlainElement(at, count == 4), p);
+                vst1q_u32(reinterpret_cast<uint32_t*>(&out[v]), vsetq_lane_u32(beyond, vreinterpretq_u32_f32(p), 3));
+            }
+            return true;
+        }
+#endif
+        return Decoding(element, endian, [&](auto decode) {
+            const uint8_t* at = data;
+            for (uint32_t v = 0; v < vertices; v++, at += stride)
+            {
+                float e[4];
+                decode(at, e);
+                float x = rows.x[count], y = rows.y[count], w = rows.w[count], t = rows.bound[count];
+                for (uint32_t i = 0; i < count; i++)
+                {
+                    x += rows.x[i] * e[i];
+                    y += rows.y[i] * e[i];
+                    w += rows.w[i] * e[i];
+                    t += rows.bound[i] * std::fabs(e[i]);
+                }
+                out[v] = { x, y, w, uint32_t(-x - w > t) | uint32_t(x - w > t) << 1 | uint32_t(-y - w > t) << 2 |
+                                        uint32_t(y - w > t) << 3 | uint32_t(-w > t) << 4 };
+            }
+            return true;
+        });
+    }
+
+    namespace
+    {
+        template<class Read>
+        uint32_t Triangles(const Place* places, uint32_t lowest, uint32_t count, uint8_t side, uint32_t* out, Read read)
+        {
+            // The area counts by this much of the corners' own sizes: a face
+            // nearly edge on is the chip's to say.
+            constexpr float kEdge = 1e-4f;
+            const float sign = side == 1 ? 1.0f : side == 2 ? -1.0f : 0.0f;
+            uint32_t made = 0;
+            for (uint32_t i = 0; i + 3 <= count; i += 3)
+            {
+                const uint32_t a = read(i) - lowest, b = read(i + 1) - lowest, c = read(i + 2) - lowest;
+                const Place &p = places[a], &q = places[b], &r = places[c];
+                // Written whatever the answer, and kept by moving on.
+                out[made] = a;
+                out[made + 1] = b;
+                out[made + 2] = c;
+                if (p.beyond & q.beyond & r.beyond) continue;
+                if (sign == 0.0f)
+                {
+                    made += 3;
+                    continue;
+                }
+#if defined(__aarch64__)
+                // p . (q x r), and the same of the terms' sizes.
+                const auto turned = [](float32x4_t of) {        // y, w, x
+                    return vsetq_lane_f32(vgetq_lane_f32(of, 0), vextq_f32(of, of, 1), 2);
+                };
+                const auto placed = [](const Place& of) {
+                    return vsetq_lane_f32(0.0f, vld1q_f32(&of.x), 3);
+                };
+                const float32x4_t vp = placed(p), vq = placed(q), vr = placed(r);
+                const float32x4_t qt = turned(vq), rt = turned(vr);
+                // (q x r) turned once is q rt - qt r: p is turned to meet it.
+                const float32x4_t left = vmulq_f32(vq, rt), right = vmulq_f32(qt, vr), pt = turned(turned(vp));
+                const float area = vaddvq_f32(vsetq_lane_f32(0.0f, vmulq_f32(pt, vsubq_f32(left, right)), 3));
+                const float size = vaddvq_f32(vsetq_lane_f32(0.0f, vmulq_f32(vabsq_f32(pt),
+                                                             vaddq_f32(vabsq_f32(left), vabsq_f32(right))), 3));
+#else
+                const float qr = q.x * r.y - r.x * q.y, rp = r.x * p.y - p.x * r.y, pq = p.x * q.y - q.x * p.y;
+                const float area = p.w * qr + q.w * rp + r.w * pq;
+                const float size = std::fabs(p.w) * (std::fabs(q.x * r.y) + std::fabs(r.x * q.y)) +
+                                   std::fabs(q.w) * (std::fabs(r.x * p.y) + std::fabs(p.x * r.y)) +
+                                   std::fabs(r.w) * (std::fabs(p.x * q.y) + std::fabs(q.x * p.y));
+#endif
+                const bool before = p.w > 0.0f && q.w > 0.0f && r.w > 0.0f;
+                made += (before & (sign * area > kEdge * size)) ? 0u : 3u;
+            }
+            return made;
+        }
+    }
+
+    uint32_t TrianglesIn(const std::vector<Place>& places, uint32_t lowest, const uint8_t* indices, uint32_t count,
+                         bool wide, uint8_t side, uint32_t* out)
+    {
+        if (wide)
+            return Triangles(places.data(), lowest, count, side, out, [=](uint32_t i) {
+                uint32_t value;
+                std::memcpy(&value, indices + size_t(i) * 4, 4);
+                return __builtin_bswap32(value);
+            });
+        return Triangles(places.data(), lowest, count, side, out, [=](uint32_t i) {
+            uint16_t value;
+            std::memcpy(&value, indices + size_t(i) * 2, 2);
+            return uint32_t(__builtin_bswap16(value));
+        });
+    }
+
+    bool RunInside(const Planes& planes, const Box& box)
+    {
+        for (uint32_t plane = 0; plane < 5; plane++)
+        {
+            double most = planes.constant[plane];
+            for (uint32_t i = 0; i < planes.count; i++)
+            {
+                const double g = planes.row[plane][i];
+                most += g * double(g >= 0.0 ? box.high[i] : box.low[i]);
+            }
+            if (!(most <= 0.0)) return false;
+        }
+        return true;
     }
 
     bool PositionOf(const Map& map, const Element& element, const uint8_t* vertex, uint32_t endian, float position[4])

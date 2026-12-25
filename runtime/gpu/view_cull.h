@@ -2,6 +2,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 // MW2_VIEW_CULL=1: a draw whose every vertex lies beyond one plane of the view
 // is not made (vulkan/renderer_viewcull.cpp asks; this is the arithmetic, with
@@ -143,6 +144,70 @@ namespace gpu::view_cull
     uint32_t Beyond(const Map& map, uint32_t count, const float e[4]);
     // The planes every value in the box is beyond.
     uint32_t BoxBeyond(const Map& map, uint32_t count, const Box& box);
+    // ---- a draw in runs of its indices (MW2_VIEW_CUT) ----
+    // Which way the triangles of a run face, over the element: every normal
+    // (b - a) x (c - a) that is not nothing is within the angle of the axis
+    // whose cosine this is. A cosine of 0 or less says nothing.
+    struct Cone
+    {
+        float axis[3] = {}, cosine = -1.0f;
+    };
+    // The box of each run of `run` indices of a list, in the list's order
+    // (the last run is what is left). `data` is the element of vertex
+    // `lowest`, which every index is at or above. False for a format the cull
+    // does not read. A run with a value that is no number has a box no plane
+    // leaves out.
+    bool RunBoxes(const Element& element, const uint8_t* data, uint32_t lowest, uint32_t endian,
+                  const uint8_t* indices, uint32_t count, bool wide, uint32_t run, std::vector<Box>& boxes,
+                  std::vector<Cone>* cones = nullptr);
+    // The five planes over the element, made once for many boxes.
+    struct Planes
+    {
+        double row[5][4], constant[5], bound[4];
+        uint32_t count;
+    };
+    void PlanesFor(const Map& map, uint32_t count, Planes& planes);
+    // Whether every value in the box is beyond one plane: never true where
+    // BoxBeyond finds none, though it can miss one BoxBeyond finds.
+    bool RunBeyond(const Planes& planes, const Box& box);
+    // Where the eye is over the element (x, y and w all nothing), and whether
+    // the rows turn a triangle's winding over. False for rows with no eye: a
+    // view without perspective, or a fourth component they read.
+    struct Eye
+    {
+        double at[3];
+        bool turned;
+    };
+    bool EyeOf(const Map& map, uint32_t count, Eye& eye);
+    // Whether every triangle of the run has the area x0 y1 - x1 y0 + ... of
+    // its corners over w of the sign asked for (`positive`), so that a draw
+    // which culls that side makes nothing of it. `box` holds its corners.
+    bool RunFaces(const Eye& eye, bool positive, const Box& box, const Cone& cone);
+    // ---- a draw triangle by triangle ----
+    // For vertices written again every frame (a skinned model), whose boxes
+    // would be made for one asking: each vertex through the rows once, then
+    // each triangle of the list by its three. `places` is the caller's room
+    // for the vertices, kept from draw to draw.
+    struct Place
+    {
+        float x, y, w;
+        uint32_t beyond;        // the planes, as Beyond has them
+    };
+    // The places of `vertices` vertices from `data`; false for a format the
+    // cull does not read.
+    bool PlacesOf(const Map& map, const Element& element, const uint8_t* data, uint32_t vertices, uint32_t endian,
+                  std::vector<Place>& places);
+    // The triangles of a list that may make a pixel, their corners in `out`
+    // (room for `count`) as vertices over `lowest`; how many corners those
+    // are. Left out: a triangle beyond one plane, and one whose area is of
+    // the sign `side` names (0 neither, 1 positive, 2 negative) by more than
+    // rounding, with every corner before the eye.
+    uint32_t TrianglesIn(const std::vector<Place>& places, uint32_t lowest, const uint8_t* indices, uint32_t count,
+                         bool wide, uint8_t side, uint32_t* out);
+    // Whether every value in the box is inside every plane, to rounding:
+    // nothing of the draw is worth asking.
+    bool RunInside(const Planes& planes, const Box& box);
+
     // One vertex's x, y and w by the rows, and its bound: what AllOutside
     // compares, for a check against the program run another way.
     bool PositionOf(const Map& map, const Element& element, const uint8_t* vertex, uint32_t endian, float position[4]);

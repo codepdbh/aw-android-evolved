@@ -938,6 +938,20 @@ namespace vk::renderer::detail
     // Whether every vertex of the draw is beyond one plane of the view, so
     // that it rasterises nothing and is not made.
     bool ViewCulled(const gpu::RegisterFile& r, const DrawCall& call, const VkRect2D& scissor);
+    // MW2_VIEW_CUT: of a draw ViewCulled has just kept, the runs of its
+    // indices that may be in view, in their order; null for the whole draw.
+    // Good until the next draw is asked. The window is the whole draw's, so
+    // that what is kept of its vertices is found again under any view.
+    struct IndexRun { uint32_t first, count; };
+    struct DrawCut
+    {
+        const IndexRun* runs = nullptr;
+        // Or the corners themselves, over `lowest` (a model written again
+        // every frame, by its triangles).
+        const uint32_t* corners = nullptr;
+        uint32_t runCount = 0, indices = 0, lowest = 0, highest = 0;
+    };
+    const DrawCut* ViewCutOf();
     void ViewCullFrame(bool world);
     void ReportViewCull();
     // MW2_PLAY_TURN: the cull on or off, as an arm of a turn has it.
@@ -1399,6 +1413,7 @@ namespace vk::renderer::detail
     void WriteDrawTable(const DrawPlace& place, uint32_t record, const shader::Translation& program);
     // The dwords of a draw table entry on this device.
     uint32_t TableWords();
+    DrawPlace WriteCutIndices(uint32_t address, bool wide, const DrawCut& cut);
     DrawPlace WriteIndices(uint32_t address, uint32_t count, bool wide,
                            uint32_t& lowest, uint32_t& highest);
     DrawPlace WriteRectangleIndices(uint32_t rectangles);

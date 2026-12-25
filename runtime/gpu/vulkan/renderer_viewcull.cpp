@@ -87,6 +87,10 @@ namespace vk::renderer::detail
             uint64_t boxed = 0;         // out by their box
             uint64_t scans = 0, vertices = 0;
             uint64_t nanoseconds = 0;   // of one draw in kTimed, times kTimed
+            uint64_t cutAsked = 0, cutDraws = 0, cutTriangles = 0;      // MW2_VIEW_CUT
+            uint64_t cutLoose = 0, cutLooseTriangles = 0;   // no watch stands over its data
+            uint64_t madeTriangles = 0;                     // left out of those, one by one
+            uint64_t madeAgain = 0;                         // of the draws, by an earlier pass's answer
 
             void Add(const Tally& o)
             {
@@ -94,6 +98,9 @@ namespace vk::renderer::detail
                 left += o.left; triangles += o.triangles; windows += o.windows; indices += o.indices; made += o.made;
                 verdicts += o.verdicts; witnessed += o.witnessed; boxed += o.boxed; scans += o.scans;
                 vertices += o.vertices; nanoseconds += o.nanoseconds;
+                cutAsked += o.cutAsked; cutDraws += o.cutDraws; cutTriangles += o.cutTriangles;
+                cutLoose += o.cutLoose; cutLooseTriangles += o.cutLooseTriangles;
+                madeTriangles += o.madeTriangles; madeAgain += o.madeAgain;
             }
         };
 
@@ -164,7 +171,32 @@ namespace vk::renderer::detail
             // good for as long as the window is.
             uint32_t witness[5] = {};
             float value[5][4] = {};
+            // MW2_VIEW_CUT: the boxes of its runs of indices and the box
+            // round them all, made while these two stamps stood; then the
+            // runs in view under the rows named, the whole list when `cutAll`.
+            uint64_t boxedIndices = 0, boxedVertices = 0;
+            uint32_t boxings = 0;
+            std::vector<vc::Box> runBoxes;
+            std::vector<vc::Cone> runCones;
+            vc::Box allRuns{};
+            uint64_t cutFor[2] = {};
+            uint8_t cutSide = 0;        // the side not drawn it was for
+            // The corners of a model written every frame, for the frame's
+            // other passes over it: under the same rows, and while a few of
+            // its vertices are what they were.
+            uint64_t madeIn = UINT64_MAX, madeFor[2] = {}, madeOf = 0;
+            uint8_t madeSide = 0;
+            std::vector<uint32_t> made;
+            uint32_t cutCount = 0;
+            bool cutAll = false;
+            std::vector<IndexRun> cut;
         };
+        // Triangles a run: fewer say more of what is out of view and are more
+        // boxes to ask.
+        constexpr uint32_t kRunIndices = 32 * 3;
+        // A draw worth cutting, the indices whose boxes may be made in one
+        // frame, and how often a geometry written again gets new ones.
+        constexpr uint32_t kCutLeast = kRunIndices * 2, kCutBudget = 48 * 1024, kCutBoxings = 6;
         constexpr uint32_t kKeptBuckets = 1024, kKeptWays = 4;
 
         struct ViewCull
@@ -186,6 +218,20 @@ namespace vk::renderer::detail
             std::vector<Rows> rows;
             std::vector<Kept> kept;
             Kept scratch;               // a draw's, when nothing is kept
+            // MW2_VIEW_CUT. What the draw just kept was found from, for Cut.
+            bool cuts = false;
+            uint32_t cutBudget = 0;
+            Kept* asked = nullptr;
+            const Rows* askedRows = nullptr;
+            const vc::Element* askedElement = nullptr;
+            const uint8_t* askedData = nullptr;
+            uint32_t askedEndian = 0;
+            uint8_t askedSide = 0;      // the area's sign the draw culls: 0 neither, 1 positive, 2 negative
+            bool faces = false;         // MW2_VIEW_CUT's second half
+            DrawCut cut;
+            bool triangles = false;     // MW2_VIEW_CUT=1: models written every frame, by their triangles
+            bool big = false;           // the processor is what holds the frames back (ViewCullBig)
+            std::vector<vc::Place> places;
         };
         ViewCull g_cull;
 
@@ -350,6 +396,20 @@ namespace vk::renderer::detail
                                     : gpu::watch::TrackSteady(physical, bytes, CompletedSerial, g.frames);
         }
 
+        // The sign of x0 y1 - x1 y0 + ..., over w, of the triangles the draw
+        // culls. In the framebuffer the area takes the viewport's two signs
+        // with it, and Vulkan's counter-clockwise is the one it is negative for.
+        uint8_t SideCulled(const gpu::RegisterFile& r)
+        {
+            const gpu::ModeCntl mode{ r[gpu::PA_SU_SC_MODE_CNTL] };
+            if (mode.CullFront() == mode.CullBack()) return 0;
+            const float xScale = std::bit_cast<float>(r[gpu::PA_CL_VPORT_XSCALE]);
+            const float yScale = std::bit_cast<float>(r[gpu::PA_CL_VPORT_XSCALE + 2]);
+            if (!(xScale * yScale != 0.0f)) return 0;
+            const bool frontPositive = mode.FrontIsClockwise() == (xScale * yScale > 0.0f);
+            return frontPositive == mode.CullFront() ? 1 : 2;
+        }
+
         bool Outside(const gpu::RegisterFile& r, const DrawCall& call, const VkRect2D& scissor)
         {
             ViewCull& s = g_cull;
@@ -455,6 +515,15 @@ namespace vk::renderer::detail
                     s.now.left++;
                     s.now.triangles += call.primitive == 4 ? call.indexCount / 3 : call.indexCount - 2;
                 }
+                else if (s.cuts)
+                {
+                    s.asked = &k;
+                    s.askedRows = &rows;
+                    s.askedElement = &element;
+                    s.askedData = data;
+                    s.askedEndian = endian;
+                    s.askedSide = s.faces ? SideCulled(r) : 0;
+                }
                 return outside;
             };
             if (k.vertexStamp && gpu::watch::Unwritten(physical + first, span, k.vertexStamp))
@@ -515,6 +584,129 @@ namespace vk::renderer::detail
             return verdict(outside);
         }
 
+        // Of a draw that is in view, the runs of its indices that may be:
+        // true when none is, each being beyond a plane of its own.
+        bool Cut(const DrawCall& call)
+        {
+            ViewCull& s = g_cull;
+            if (!s.asked || call.primitive != 4 || !call.indexed || call.indexCount < kCutLeast) return false;
+            Kept& k = *s.asked;
+            const Rows& rows = *s.askedRows;
+            if (!rows.id[0]) return false;
+            // Both were found unwritten since their stamps, or stamped, by
+            // the asking this follows.
+            const uint8_t* indices = guest::Base() + guest::Fold(call.indexAddress);
+            if (!k.indexStamp || !k.vertexStamp)
+            {
+                s.now.cutLoose++;
+                s.now.cutLooseTriangles += call.indexCount / 3;
+                if (!s.triangles || s.big) return false;
+                // Written again every frame: its triangles one by one, from
+                // what the draw is about to copy.
+                const uint32_t vertices = k.highest - k.lowest + 1;
+                uint64_t of = vertices;
+                for (uint32_t i = 0; i < 16; i++)
+                {
+                    uint64_t some;
+                    std::memcpy(&some, s.askedData + size_t(uint64_t(vertices - 1) * i / 15) * s.askedElement->stride * 4,
+                                sizeof some);
+                    of = Mix(of, some);
+                }
+                if (k.madeIn == g.frames && k.madeFor[0] == rows.id[0] && k.madeFor[1] == rows.id[1] && k.madeOf == of &&
+                    k.madeSide == s.askedSide)
+                {
+                    s.now.madeAgain++;
+                    if (k.made.size() == call.indexCount) return false;
+                    s.now.madeTriangles += (call.indexCount - k.made.size()) / 3;
+                    if (k.made.empty()) return true;
+                    s.cut = {};
+                    s.cut.corners = k.made.data();
+                    s.cut.indices = uint32_t(k.made.size());
+                    s.cut.lowest = k.lowest;
+                    s.cut.highest = k.highest;
+                    return false;
+                }
+                if (!vc::PlacesOf(rows.map, *s.askedElement, s.askedData, vertices, s.askedEndian, s.places)) return false;
+                k.made.resize(call.indexCount);
+                const uint32_t kept = vc::TrianglesIn(s.places, k.lowest, indices, call.indexCount, call.index32,
+                                                      s.askedSide, k.made.data());
+                k.made.resize(kept);
+                k.madeIn = g.frames;
+                k.madeFor[0] = rows.id[0];
+                k.madeFor[1] = rows.id[1];
+                k.madeOf = of;
+                k.madeSide = s.askedSide;
+                if (kept == call.indexCount) return false;
+                s.now.madeTriangles += (call.indexCount - kept) / 3;
+                if (!kept) return true;
+                s.cut = {};
+                s.cut.corners = k.made.data();
+                s.cut.indices = kept;
+                s.cut.lowest = k.lowest;
+                s.cut.highest = k.highest;
+                return false;
+            }
+            if (k.runBoxes.empty() || k.boxedIndices != k.indexStamp || k.boxedVertices != k.vertexStamp)
+            {
+                if (k.boxings >= kCutBoxings || (s.cutBudget < call.indexCount && s.cutBudget != kCutBudget)) return false;
+                s.cutBudget -= std::min(s.cutBudget, call.indexCount);
+                k.boxings++;
+                k.cutFor[0] = k.cutFor[1] = 0;
+                if (!vc::RunBoxes(*s.askedElement, s.askedData, k.lowest, s.askedEndian, indices, call.indexCount,
+                                  call.index32, kRunIndices, k.runBoxes, s.faces ? &k.runCones : nullptr))
+                {
+                    k.boxings = kCutBoxings;
+                    k.runBoxes.clear();
+                    return false;
+                }
+                k.boxedIndices = k.indexStamp;
+                k.boxedVertices = k.vertexStamp;
+                k.allRuns = k.runBoxes[0];
+                for (const vc::Box& box : k.runBoxes)
+                    for (uint32_t c = 0; c < s.askedElement->count; c++)
+                    {
+                        k.allRuns.low[c] = std::min(k.allRuns.low[c], box.low[c]);
+                        k.allRuns.high[c] = std::max(k.allRuns.high[c], box.high[c]);
+                    }
+            }
+            s.now.cutAsked++;
+            if (k.cutFor[0] != rows.id[0] || k.cutFor[1] != rows.id[1] || k.cutSide != s.askedSide)
+            {
+                k.cutSide = s.askedSide;
+                k.cutFor[0] = rows.id[0];
+                k.cutFor[1] = rows.id[1];
+                k.cut.clear();
+                vc::Planes planes;
+                vc::PlanesFor(rows.map, s.askedElement->count, planes);
+                vc::Eye eye;
+                const bool facing = s.askedSide && vc::EyeOf(rows.map, s.askedElement->count, eye);
+                const bool within = vc::RunInside(planes, k.allRuns);
+                k.cutAll = within && !facing;
+                k.cutCount = call.indexCount;
+                if (!k.cutAll)
+                {
+                    k.cutCount = 0;
+                    for (uint32_t run = 0; run < k.runBoxes.size(); run++)
+                    {
+                        if (!within && vc::RunBeyond(planes, k.runBoxes[run])) continue;
+                        if (facing && vc::RunFaces(eye, s.askedSide == 1, k.runBoxes[run], k.runCones[run])) continue;
+                        const uint32_t first = run * kRunIndices;
+                        const uint32_t count = std::min(kRunIndices, call.indexCount - first);
+                        if (!k.cut.empty() && k.cut.back().first + k.cut.back().count == first) k.cut.back().count += count;
+                        else k.cut.push_back({ first, count });
+                        k.cutCount += count;
+                    }
+                    k.cutAll = k.cutCount == call.indexCount;
+                }
+            }
+            if (k.cutAll) return false;
+            s.now.cutDraws++;
+            s.now.cutTriangles += (call.indexCount - k.cutCount) / 3;
+            if (!k.cutCount) return true;
+            s.cut = { k.cut.data(), nullptr, uint32_t(k.cut.size()), k.cutCount, k.lowest, k.highest };
+            return false;
+        }
+
         void Say(const char* what, const Tally& t)
         {
             if (!t.frames) return;
@@ -527,6 +719,11 @@ namespace vk::renderer::detail
                  double(t.looked) / f, double(t.small) / f, double(t.refused) / f, double(t.verdicts) / f,
                  double(t.witnessed) / f, double(t.boxed) / f, double(t.scans) / f, double(t.vertices) / f,
                  double(t.windows) / f, double(t.indices) / f, double(t.made) / f, double(t.nanoseconds) / 1e6 / f);
+            if (g_cull.cuts)
+                LOGI("view cut: %s: %.1f draws a frame in view asked by runs, %.1f cut by %.0f triangles; %.1f draws of"
+                     " %.0f triangles written too often for that, %.0f left out one by one (%.1f draws by an earlier pass)", what, double(t.cutAsked) / f,
+                     double(t.cutDraws) / f, double(t.cutTriangles) / f, double(t.cutLoose) / f,
+                     double(t.cutLooseTriangles) / f, double(t.madeTriangles) / f, double(t.madeAgain) / f);
         }
 
         void Take(const Arm& arm)
@@ -546,6 +743,15 @@ namespace vk::renderer::detail
         if (!s.chosen) return;
         s.leastSet = uint32_t(env::Number("MW2_VIEW_CULL_LEAST", 128));
         s.bigLeast = uint32_t(env::Number("MW2_VIEW_CULL_BIG", 512));
+        // 1: runs out of view, runs that face away, and models by their
+        // triangles; `runs`: the first two; `view`: the first alone.
+        s.cuts = env::Flag("MW2_VIEW_CUT") || (env::Text("MW2_VIEW_CUT") && !std::strcmp(env::Text("MW2_VIEW_CUT"), "runs")) || (env::Text("MW2_VIEW_CUT") && !std::strcmp(env::Text("MW2_VIEW_CUT"), "view"));
+        s.triangles = s.cuts && !(env::Text("MW2_VIEW_CUT") && (!std::strcmp(env::Text("MW2_VIEW_CUT"), "view") ||
+                                                                !std::strcmp(env::Text("MW2_VIEW_CUT"), "runs")));
+        s.faces = s.cuts && std::strcmp(env::Text("MW2_VIEW_CUT"), "view");
+        if (s.cuts)
+            LOGI("renderer: MW2_VIEW_CUT: of a draw partly in view, the runs of %u triangles beyond a plane%s are not made",
+                 kRunIndices / 3, s.faces ? " or facing away" : "");
         const bool keep = !env::Text("MW2_VIEW_CULL_KEEP") || env::Flag("MW2_VIEW_CULL_KEEP");
 #ifdef MW2_SWITCH
         s.everyPage = true;
@@ -579,6 +785,9 @@ namespace vk::renderer::detail
     bool ViewCulled(const gpu::RegisterFile& r, const DrawCall& call, const VkRect2D& scissor)
     {
         ViewCull& s = g_cull;
+        s.cut.runs = nullptr;
+        s.cut.corners = nullptr;
+        s.asked = nullptr;
         if (!s.on) return false;
         s.now.asked++;
         // Triangles in lists, strips and fans. A rectangle's fourth corner is
@@ -592,16 +801,19 @@ namespace vk::renderer::detail
         // Its time by one draw in eight, the eight going round the frame's
         // draws: a clock read a draw would be a share of what is measured.
         constexpr uint32_t kTimed = 8;
-        if (++s.clocked % kTimed) return Outside(r, call, scissor);
+        if (++s.clocked % kTimed) return Outside(r, call, scissor) || Cut(call);
         const auto from = std::chrono::steady_clock::now();
-        const bool outside = Outside(r, call, scissor);
+        const bool outside = Outside(r, call, scissor) || Cut(call);
         s.now.nanoseconds += kTimed * uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(
             std::chrono::steady_clock::now() - from).count());
         return outside;
     }
 
+    const DrawCut* ViewCutOf() { return g_cull.cut.runs || g_cull.cut.corners ? &g_cull.cut : nullptr; }
+
     void ViewCullFrame(bool world)
     {
+        g_cull.cutBudget = kCutBudget;
         // The switches are read at the first frame's end: the frames before
         // the world is drawn have nothing to leave out.
         static const bool started = (StartViewCull(), true);
@@ -661,6 +873,7 @@ namespace vk::renderer::detail
     {
         ViewCull& s = g_cull;
         if (!s.chosen || s.arms.empty()) return;
+        s.big = big;
         const Arm& arm = *s.arms[s.arm];
         s.least = big ? s.bigLeast : arm.least == UINT32_MAX ? s.leastSet : arm.least;
     }
