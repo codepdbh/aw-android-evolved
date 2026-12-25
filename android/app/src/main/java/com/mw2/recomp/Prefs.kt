@@ -624,8 +624,12 @@ class Prefs(context: Context) {
         get() = store.getBoolean(KEY_WELCOME, false)
         set(value) = store.edit().putBoolean(KEY_WELCOME, value).apply()
 
+    /**
+     * The app opens straight into the campaign. Off until asked for in Advanced
+     * Warfare, whose launcher is where the multiplayer and the settings are.
+     */
     var autoLaunch: Boolean
-        get() = store.getBoolean(KEY_AUTO_LAUNCH, true)
+        get() = store.getBoolean(KEY_AUTO_LAUNCH, !Title.isAw)
         set(value) = store.edit().putBoolean(KEY_AUTO_LAUNCH, value).apply()
 
     /**

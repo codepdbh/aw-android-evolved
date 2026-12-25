@@ -386,9 +386,21 @@ PPC_FUNC(__imp__XamShowFriendsUI)
     ctx.r3.u64 = X_ERROR_SUCCESS;
 }
 PPC_FUNC(__imp__XamShowGamerCardUIForXUID) { ctx.r3.u64 = X_ERROR_SUCCESS; }
+// The title calls this for any file it gives up on, not only one it could not
+// read, and closes. The guest's callers say which check decided.
 PPC_FUNC(__imp__XamShowDirtyDiscErrorUI)
 {
-    LOGE("the title reported a dirty disc and asked for the error UI");
+    char chain[128] = "";
+    size_t used = 0;
+    uint32_t sp = ctx.r1.u32;
+    for (int depth = 0; depth < 10 && sp >= 0x1000 && used < sizeof chain - 12; depth++)
+    {
+        const uint32_t up = *GuestPtr<be32>(sp);
+        if (up <= sp || up - sp > 0x100000) break;
+        used += size_t(std::snprintf(chain + used, sizeof chain - used, " %08X", uint32_t(*GuestPtr<be32>(up - 8))));
+        sp = up;
+    }
+    LOGE("the title reported a dirty disc and asked for the error UI (called from %08X;%s)", uint32_t(ctx.lr), chain);
     ctx.r3.u64 = X_ERROR_SUCCESS;
 }
 

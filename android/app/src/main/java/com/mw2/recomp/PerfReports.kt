@@ -204,8 +204,13 @@ object PerfReports {
     /** The launcher the question is in front of, so that coming back to it does not ask on top of itself. */
     private var asking = java.lang.ref.WeakReference<Activity>(null)
 
-    /** The game as the server names it; null for a game that is not published, whose sessions are nobody's to tune. */
+    /**
+     * The game as the server names it; null for a game that is not published,
+     * whose sessions are nobody's to tune, and in a build that names no server
+     * (MW2_PERF_URL), which then neither asks, records nor sends anything.
+     */
     val game: String? = when {
+        BuildConfig.PERF_URL.isEmpty() -> null
         Title.isBo3 -> null
         Title.isMw3 -> "mw3"
         Title.isCod4 -> "cod4"

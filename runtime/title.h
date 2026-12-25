@@ -422,6 +422,13 @@
 // "SetBotsTeamLimit" in the Lobby table at 820601C0, is one).
 #define T_Lua_Error            827636B8
 
+// The check of a signed fastfile's first block, (block) -> 1 when it is good:
+// the magic, the hash, the signature, and that the name it was signed under
+// (300 bytes in) is the one being loaded, which the title keeps at
+// T_DATA_FastfileName (aw_localised_names.cpp).
+#define T_DB_CheckSignedHeader 825B4DC0
+#define T_DATA_FastfileName    0x82BA4294u
+
 // Bots (aw_bots.cpp, MW2_BOTS). This executable has all of them: SV_AddBot
 // (sub_824120C0) and SV_AddTestClient (sub_824123F0) are the two users of the
 // format `connect bot%d "%s\name\%s\qport\%d\ctz\%s"` (8208F0B0), and the
