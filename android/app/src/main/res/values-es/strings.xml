@@ -273,7 +273,7 @@
     <string name="gyro_hint">Girar el teléfono gira la vista, además de lo que hagan tu dedo o el stick de un mando: de lado como gira la aguja de una brújula, arriba y abajo inclinando el borde superior. Con Al apuntar, solo mientras mantengas Apuntar.</string>
     <string name="gyro_sensitivity">Sensibilidad del giroscopio: %1$.2f×</string>
     <string name="gyro_missing">Este dispositivo no tiene un giroscopio que la app pueda leer.</string>
-    <string name="edit_controls_where">El mando en pantalla se edita en el juego: pausa y elige «Editar controles».</string>
+    <string name="edit_controls_where">El mando en pantalla se edita en el juego: toca el lápiz de arriba a la derecha, o pausa y elige «Editar controles».</string>
     <string name="forget_install">Olvidar los archivos instalados</string>
     <string name="forget_explained">Los archivos se quedan en el teléfono; la app simplemente deja de usarlos y la próxima instalación puede apuntar a otro sitio.</string>
     <string name="section_storage">Almacenamiento</string>
@@ -483,7 +483,7 @@
     <string name="stats_line">%1$.0f FPS   %2$d MB de texturas   %3$d×%4$d</string>
     <string name="run_channel">Hay un juego en marcha</string>
     <string name="run_working">En ejecución. Salir de la app no cierra el juego.</string>
-    <string name="edit_pick_one">Toca un control para seleccionarlo. Arrástralo para moverlo y pellizca para cambiar su tamaño.</string>
+    <string name="edit_pick_one">Toca un control para elegirlo: arrastra para moverlo y pellizca para cambiar su tamaño. Sin ninguno elegido, Tamaño y Opacidad cambian todos.</string>
     <string name="edit_selected">%1$s: arrastra para mover, pellizca para cambiar el tamaño</string>
     <string name="edit_selected_fixed">%1$s: arrastra para mover</string>
     <string name="edit_hint">Los controles ocultos se muestran atenuados aquí para que puedas volver a activarlos.</string>
@@ -580,7 +580,7 @@
     <string name="status_update">Esta actualización necesita volver a compilar el juego. Tarda unos minutos. Tus partidas guardadas se conservan.</string>
     <string name="status_update_charger">Esta actualización necesita volver a compilar el juego. Empezará sola cuando esté cargando (batería %1$d%%), o ahora con el botón grande.</string>
     <string name="setup_button_start">CONFIGURAR EL JUEGO</string>
-    <string name="setup_button_start_hint">3 pasos. Necesitas tu archivo .iso.</string>
+    <string name="setup_button_start_hint">Necesitas tu copia del juego: su carpeta o sus archivos .iso.</string>
     <string name="setup_button_continue">CONTINUAR CONFIGURACIÓN</string>
     <string name="setup_button_building">COMPILANDO EL JUEGO · %1$d%%</string>
     <string name="setup_button_updating">ACTUALIZANDO EL JUEGO · %1$d%%</string>
@@ -590,9 +590,9 @@
     <string name="setup_step">PASO %1$d DE %2$d</string>
     <string name="setup_step_done">LISTO</string>
     <string name="setup_disc_heading">Elige tu imagen de disco</string>
-    <string name="setup_disc_heading_two">Elige tus dos imágenes de disco</string>
+    <string name="setup_disc_heading_two">Elige tu juego</string>
     <string name="setup_disc_sentence">Esta app no incluye ningún juego. Ejecuta tu propia copia: el archivo .iso que creaste a partir de tu disco de %1$s. Búscalo en Descargas o en la tarjeta SD. El archivo solo se lee.</string>
-    <string name="setup_disc_sentence_two">Esta app no incluye ningún juego. Ejecuta tu propia copia: los dos archivos .iso que creaste a partir de tus discos de %1$s, el disco del juego y el disco de instalación. Búscalos en Descargas o en la tarjeta SD. Los archivos solo se leen.</string>
+    <string name="setup_disc_sentence_two">Esta app no incluye ningún juego. Ejecuta tu propia copia de %1$s: elige la carpeta donde está, o los dos archivos .iso de tu disco del juego y tu disco de instalación. Los archivos solo se leen, no se copian.</string>
     <string name="setup_disc_second_heading">Ahora elige el segundo disco</string>
     <string name="setup_disc_second_install">El disco del juego está listo. Ahora elige el archivo .iso del otro disco, el de instalación. El juego necesita los dos.</string>
     <string name="setup_disc_lost">Tu archivo .iso ya no está donde estaba: %1$s. Vuelve a ponerlo ahí (una tarjeta SD, un archivo movido) y regresa aquí, o elígelo de nuevo.</string>
@@ -651,7 +651,7 @@
     <string name="game_help_title">Antes de jugar</string>
     <string name="game_help_menu">Menú: toca Menú arriba a la derecha de la pantalla. Con un mando, pulsa Select y Start a la vez.</string>
     <string name="game_help_settings">Ajustes: abre el menú. Ahí están los gráficos, los botones en pantalla y los mandos.</string>
-    <string name="game_help_touch">Táctil: el stick izquierdo te mueve; arrastra en cualquier parte de la mitad derecha de la pantalla para mirar. Mantén Disparar y arrastra para apuntar mientras disparas. Vista táctil y giroscopio, en el menú, ajusta la velocidad, y Editar controles mueve los botones.</string>
+    <string name="game_help_touch">Táctil: el stick izquierdo te mueve; el stick derecho, o arrastrar en cualquier parte de la mitad derecha, mueve la cámara. Mantén Disparar y arrastra para apuntar mientras disparas. El lápiz de arriba a la derecha mueve los botones y cambia su tamaño y opacidad. En las primeras pantallas de Brillo y márgenes, pulsa izquierda o derecha antes de A.</string>
     <string name="game_help_quit">Salir: abre el menú y elige Salir.</string>
     <string name="game_help_ok">ACEPTAR</string>
     <string name="game_help_pad">Con un mando: A cierra esto; Y lo cierra y no vuelve a mostrarlo.</string>

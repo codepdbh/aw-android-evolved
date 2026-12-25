@@ -64,7 +64,8 @@ namespace vk::renderer::detail
             // One colour target, so four bits of the mask: a list recorded
             // before the key was cut to them names the same pipelines.
             key.colourMask = recorded.colourMask & 0xF;
-            key.samples = recorded.samples;
+            key.samples = recorded.samples & ~kRecordedNoAlphaTest;
+            key.noAlphaTest = (recorded.samples & kRecordedNoAlphaTest) ? 1 : 0;
             if (vk::pipeline::LegacyMode())
             {
                 key.depthControl = recorded.depthControl;
@@ -1038,7 +1039,7 @@ namespace vk::renderer::detail
             {
                 const Recorded recorded{ key.vertexShader, key.pixelShader, key.colourFormat, key.depthFormat,
                                          key.topology, depthControl, key.blendControl, key.colourMask,
-                                         modeCntl, key.samples };
+                                         modeCntl, RecordedSamples(key) };
                 if (ShaderCachePath())
                 {
                     // Once in the cache each, the ones a previous run left

@@ -139,6 +139,7 @@ class SetupActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        Fullscreen.apply(this)
         // A build the system ended, or one that waited for the player's
         // answer about the toolchain package, carries on.
         GameBuildService.resumeIfInterrupted(this)

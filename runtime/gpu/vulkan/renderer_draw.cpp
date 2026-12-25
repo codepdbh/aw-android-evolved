@@ -1241,7 +1241,7 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
         RecordPipeline({ key.vertexShader, key.pixelShader,
                          uint32_t(colourTarget->format), uint32_t(depthTarget->format),
                          key.topology, depthControl, key.blendControl,
-                         key.colourMask, modeCntl, key.samples });
+                         key.colourMask, modeCntl, RecordedSamples(key) });
 
     // The draw's record (bindings.h), filled from here on and written into
     // the arena just before the draw, as far as the highest slot sampled.

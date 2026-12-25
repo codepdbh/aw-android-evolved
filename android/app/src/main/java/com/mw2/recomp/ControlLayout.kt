@@ -71,6 +71,17 @@ class ControlLayout private constructor(val elements: MutableList<ControlElement
         elements.addAll(fresh.elements)
     }
 
+    /** Every size as it stands, to scale the whole pad from (scaleAll). */
+    fun sizes(): Map<String, Float> = elements.filter { it.adjustable }.associate { it.id to it.sizeDp }
+
+    /** The whole pad [factor] times the sizes in [from]. */
+    fun scaleAll(from: Map<String, Float>, factor: Float) {
+        for (element in elements) {
+            val size = from[element.id] ?: continue
+            element.sizeDp = (size * factor).coerceIn(MIN_SIZE_DP, MAX_SIZE_DP)
+        }
+    }
+
     fun reset(id: String) {
         val fresh = defaults().find(id) ?: return
         val index = elements.indexOfFirst { it.id == id }
@@ -116,7 +127,7 @@ class ControlLayout private constructor(val elements: MutableList<ControlElement
 
     companion object {
         private const val FILE_NAME = "controls.json"
-        private const val FORMAT_VERSION = 3
+        private const val FORMAT_VERSION = 4
 
         /** The sizes the editor lets a button, a stick or the D-pad have. */
         const val MIN_SIZE_DP = 36f
@@ -157,7 +168,7 @@ class ControlLayout private constructor(val elements: MutableList<ControlElement
                 // right stick it was saved with: that stick was there
                 // because every layout began with it, in the middle of the
                 // look area. It can be shown again in the editor.
-                if (version < FORMAT_VERSION) layout.find("right_stick")?.visible = false
+                if (version < 3) layout.find("right_stick")?.visible = false
             } catch (_: Throwable) {
                 return defaults()
             }
@@ -179,11 +190,10 @@ class ControlLayout private constructor(val elements: MutableList<ControlElement
                 // Left thumb: movement, with sprint beside it.
                 ControlElement("stick", ControlKind.STICK, 0, "LS", 0.15f, 0.70f, 150f),
                 ControlElement("l3", ControlKind.BUTTON, NativeBridge.L3, "Run", 0.315f, 0.62f, 46f),
-                // Right Stick (RS) - a stick to look with, for whoever
-                // wants one. Hidden: the look area turns the view by the
-                // finger's own movement, and a stick in the middle of it
-                // took the thumb's place.
-                ControlElement("right_stick", ControlKind.STICK, 1, "RS", 0.72f, 0.74f, 145f, visible = false),
+                // Right thumb: a stick to look with. It turns the view at the
+                // game's own speed while it is held over; a drag anywhere
+                // else on the right half turns it by the finger's movement.
+                ControlElement("right_stick", ControlKind.STICK, 1, "RS", 0.78f, 0.73f, 112f),
 
                 // Left index finger: a second Fire, to shoot while the right
                 // thumb turns the view, the tactical and the D-pad.
@@ -191,17 +201,16 @@ class ControlLayout private constructor(val elements: MutableList<ControlElement
                 ControlElement("fire_left", ControlKind.TRIGGER, 1, "Fire", 0.25f, 0.36f, 56f),
                 ControlElement("lb", ControlKind.BUTTON, NativeBridge.LB, "LB", 0.25f, 0.14f, 46f),
 
-                // Right thumb: Fire in the middle and the rest in a ring
-                // around it, each a short slide away, clear of one another
-                // on a phone 640 by 360 dp (ControlLayoutTest).
-                ControlElement("rt", ControlKind.TRIGGER, 1, "Fire", 0.86f, 0.62f, 80f),
-                ControlElement("lt", ControlKind.TRIGGER, 0, "Aim", 0.765f, 0.44f, 60f, toggle = true),
-                ControlElement("a", ControlKind.BUTTON, NativeBridge.A, "A", 0.94f, 0.87f, 56f),
-                ControlElement("b", ControlKind.BUTTON, NativeBridge.B, "B", 0.83f, 0.91f, 48f),
-                ControlElement("x", ControlKind.BUTTON, NativeBridge.X, "X", 0.745f, 0.75f, 50f),
-                ControlElement("y", ControlKind.BUTTON, NativeBridge.Y, "Y", 0.89f, 0.31f, 50f),
-                ControlElement("r3", ControlKind.BUTTON, NativeBridge.R3, "Melee", 0.955f, 0.46f, 46f),
-                ControlElement("rb", ControlKind.BUTTON, NativeBridge.RB, "RB", 0.79f, 0.20f, 46f),
+                // Around that stick, each a short slide away and clear of one
+                // another on a phone 640 by 360 dp (ControlLayoutTest).
+                ControlElement("rt", ControlKind.TRIGGER, 1, "Fire", 0.935f, 0.42f, 72f),
+                ControlElement("lt", ControlKind.TRIGGER, 0, "Aim", 0.735f, 0.46f, 58f, toggle = true),
+                ControlElement("a", ControlKind.BUTTON, NativeBridge.A, "A", 0.945f, 0.62f, 50f),
+                ControlElement("b", ControlKind.BUTTON, NativeBridge.B, "B", 0.945f, 0.77f, 46f),
+                ControlElement("x", ControlKind.BUTTON, NativeBridge.X, "X", 0.83f, 0.46f, 48f),
+                ControlElement("y", ControlKind.BUTTON, NativeBridge.Y, "Y", 0.83f, 0.31f, 46f),
+                ControlElement("r3", ControlKind.BUTTON, NativeBridge.R3, "Melee", 0.94f, 0.915f, 42f),
+                ControlElement("rb", ControlKind.BUTTON, NativeBridge.RB, "RB", 0.655f, 0.58f, 44f),
 
                 ControlElement("start", ControlKind.BUTTON, NativeBridge.START, "Start", 0.58f, 0.075f, 42f, 0.35f),
                 ControlElement("back", ControlKind.BUTTON, NativeBridge.BACK, "Back", 0.42f, 0.075f, 42f, 0.35f),

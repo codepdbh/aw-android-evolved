@@ -274,8 +274,22 @@ namespace vk::renderer::detail
         uint32_t colourFormat = 0, depthFormat = 0;
         uint32_t topology = 0, depthControl = 0, blendControl = 0;
         uint32_t colourMask = 0, modeCntl = 0;
+        // The samples, and in the top bit PipelineKey::noAlphaTest: in here
+        // rather than in a word of its own so that a list written before it
+        // was kept still reads (RecordedSamples).
         uint32_t samples = 1;
     };
+
+    // Recorded::samples of a key. A draw waits for the very key it asked for
+    // (PipelineWhenReady), so what the key says of the alpha test has to come
+    // back out of the record. It did not once: on a driver without pipeline
+    // libraries every surface with the test off was built under another key,
+    // and never drawn.
+    constexpr uint32_t kRecordedNoAlphaTest = 1u << 31;
+    constexpr uint32_t RecordedSamples(const PipelineKey& key)
+    {
+        return key.samples | (key.noAlphaTest ? kRecordedNoAlphaTest : 0);
+    }
 
     // A resolve that is not the frame is the title handing itself a texture:
     // the pixels never go through guest memory here, the destination address

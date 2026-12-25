@@ -343,11 +343,15 @@ class DriverStore(private val context: Context) {
          * asked only from API 30 on.
          */
         fun bundledAssetFor(sdk: Int, gpu: () -> String): String =
-            if (sdk < 30 || adreno8xx(gpu())) BUNDLED_ASSET_API29 else BUNDLED_ASSET
+            if (sdk < 30 || gpu().let { adreno8xx(it) || adreno6xxLow(it) }) BUNDLED_ASSET_API29 else BUNDLED_ASSET
 
         /** An Adreno 810 ... 840 by its OpenGL ES renderer's name; "Adreno 8c Gen 3" is a 6xx and does not count. */
         fun adreno8xx(gpu: String): Boolean = ADRENO_8XX.containsMatchIn(gpu)
 
+        /** The small a6xx (605 ... 613, Snapdragon 662/665/680): the community build is made for the 7xx. */
+        fun adreno6xxLow(gpu: String): Boolean = ADRENO_6XX_LOW.containsMatchIn(gpu)
+
         private val ADRENO_8XX = Regex("""Adreno \(TM\) 8\d\d\b""")
+        private val ADRENO_6XX_LOW = Regex("""Adreno \(TM\) 6(05|08|10|12|13)\b""")
     }
 }

@@ -26,12 +26,13 @@ class ControlLayoutTest {
         layout.elements.filter { it.kind != ControlKind.LOOK && it.visible && it.xFrac >= 0.5f }
 
     @Test
-    fun theLookAreaIsTheRightHalfWithNoStickInIt() {
+    fun theLookAreaIsTheRightHalfWithAStickToLookWith() {
         val layout = ControlLayout.defaults()
         val look = layout.elements.single { it.kind == ControlKind.LOOK }
         assertTrue(look.visible && look.xFrac >= 0.5f)
-        assertEquals(false, layout.find("right_stick")!!.visible)
-        assertTrue(lookSide(layout).none { it.kind == ControlKind.STICK })
+        val stick = lookSide(layout).single { it.kind == ControlKind.STICK }
+        assertEquals("right_stick", stick.id)
+        assertEquals(1, stick.value)
     }
 
     @Test
@@ -64,7 +65,8 @@ class ControlLayoutTest {
     @Test
     fun mostOfTheLookAreaIsFreeOfButtons() {
         for (screen in screens) {
-            val controls = lookSide(ControlLayout.defaults())
+            // The stick turns the view as well: it takes nothing from looking.
+            val controls = lookSide(ControlLayout.defaults()).filter { it.kind != ControlKind.STICK }
             // A touch a little outside a button still presses it
             // (TouchOverlayView.hit): 6 dp.
             var taken = 0

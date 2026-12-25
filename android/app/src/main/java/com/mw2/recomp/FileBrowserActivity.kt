@@ -147,6 +147,7 @@ class FileBrowserActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        Fullscreen.apply(this)
         refresh()
     }
 

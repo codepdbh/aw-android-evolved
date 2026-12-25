@@ -128,6 +128,8 @@ class GameActivity : AppCompatActivity(), NativeListener {
     private lateinit var hudExpandedText: TextView
     private var hudIsExpanded = false
     private lateinit var menuButton: Button
+    private lateinit var editButton: Button
+    private lateinit var topButtons: LinearLayout
     // Over the black screen while Compile shaders at boot runs (BootCompile).
     private lateinit var bootCard: LinearLayout
     private lateinit var bootText: TextView
@@ -988,8 +990,21 @@ class GameActivity : AppCompatActivity(), NativeListener {
         )
 
         menuButton = smallButton(getString(R.string.menu)) { showMenu() }
+        // The editor of the on-screen pad, one touch away beside the menu.
+        editButton = smallButton("\u270E") { beginEditing() }.apply {
+            contentDescription = getString(R.string.edit_controls)
+            textSize = 16f
+            minWidth = pad(40)
+            minimumWidth = pad(40)
+            visibility = if (prefs.touchControls) View.VISIBLE else View.GONE
+        }
+        topButtons = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(editButton)
+            addView(menuButton)
+        }
         root.addView(
-            menuButton,
+            topButtons,
             FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP or Gravity.END,
@@ -1882,6 +1897,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
         prefs.touchControls = on
         overlay.releaseEverything()
         overlay.visibility = if (on) View.VISIBLE else View.GONE
+        editButton.visibility = overlay.visibility
     }
 
     private fun setGamepad(on: Boolean) {
@@ -1958,7 +1974,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
         if (!prefs.touchControls) setTouchControls(true)
         overlay.editing = true
         overlay.select(null)
-        menuButton.visibility = View.GONE
+        topButtons.visibility = View.GONE
         if (editPanel == null) editPanel = EditPanel()
         editPanel?.attach()
         NativeBridge.nativeSetPaused(true)
@@ -1968,7 +1984,7 @@ class GameActivity : AppCompatActivity(), NativeListener {
         overlay.editing = false
         overlay.select(null)
         editPanel?.detach()
-        menuButton.visibility = View.VISIBLE
+        topButtons.visibility = View.VISIBLE
         if (save) overlay.layout.save(this)
         NativeBridge.nativeSetPaused(false)
         goFullscreen()
@@ -1989,6 +2005,8 @@ class GameActivity : AppCompatActivity(), NativeListener {
         private val toggle: SwitchCompat = view.findViewById(R.id.edit_toggle)
         private val snap: SwitchCompat = view.findViewById(R.id.edit_snap)
         private var current: ControlElement? = null
+        /** The sizes the size bar is a multiple of while nothing is picked. */
+        private var allSizes: Map<String, Float> = emptyMap()
         private var attached = false
 
         init {
@@ -1997,7 +2015,12 @@ class GameActivity : AppCompatActivity(), NativeListener {
             size.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
                     if (!fromUser) return
-                    val element = current ?: return
+                    val element = current
+                    if (element == null) {
+                        overlay.layout.scaleAll(allSizes, 0.5f + value / 100f)
+                        overlay.refresh()
+                        return
+                    }
                     element.sizeDp = ControlLayout.MIN_SIZE_DP +
                         (ControlLayout.MAX_SIZE_DP - ControlLayout.MIN_SIZE_DP) * (value / 100f)
                     overlay.refresh()
@@ -2011,8 +2034,9 @@ class GameActivity : AppCompatActivity(), NativeListener {
             opacity.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
                     if (!fromUser) return
-                    val element = current ?: return
-                    element.alpha = (value / 100f).coerceIn(0.05f, 1f)
+                    // With nothing picked the whole pad follows.
+                    val targets = current?.let { listOf(it) } ?: overlay.layout.elements.filter { it.adjustable }
+                    for (element in targets) element.alpha = (value / 100f).coerceIn(0.05f, 1f)
                     overlay.refresh()
                 }
 
@@ -2080,8 +2104,13 @@ class GameActivity : AppCompatActivity(), NativeListener {
             if (element == null) {
                 title.setText(R.string.edit_pick_one)
                 sizeRow.visibility = View.VISIBLE
-                size.isEnabled = false
-                opacity.isEnabled = false
+                allSizes = overlay.layout.sizes()
+                size.isEnabled = true
+                opacity.isEnabled = true
+                size.progress = 50
+                val drawnOnes = overlay.layout.elements.filter { it.adjustable && it.visible }
+                opacity.progress =
+                    (drawnOnes.map { it.alpha }.average().takeIf { !it.isNaN() } ?: 0.45).times(100).roundToInt()
                 visible.isEnabled = false
                 toggle.isEnabled = false
                 return

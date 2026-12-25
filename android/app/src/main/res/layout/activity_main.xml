@@ -13,8 +13,13 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <!-- The system's insets on a view of their own: they replace the padding of the one they are on. -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:fitsSystemWindows="true">
+
     <LinearLayout
-        android:fitsSystemWindows="true"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="horizontal"
@@ -278,4 +283,5 @@
             </LinearLayout>
         </LinearLayout>
     </LinearLayout>
+    </FrameLayout>
 </FrameLayout>

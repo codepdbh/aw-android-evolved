@@ -399,6 +399,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        Fullscreen.apply(this)
         // The game code this version of the app expects, built by itself when
         // the code on the device is not it; and a build the system ended
         // carries on (GameUpdate.kt). What it does is shown as it goes.

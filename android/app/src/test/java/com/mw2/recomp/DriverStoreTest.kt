@@ -48,4 +48,12 @@ class DriverStoreTest {
         assertFalse(DriverStore.adreno8xx("OpenGL ES would not say; no Vulkan declared"))
         assertFalse(DriverStore.adreno8xx("Mali-G715 (ARM), OpenGL ES 3.2"))
     }
+
+    @Test
+    fun theSmallAdreno6xxGetTheProjectsOwnBuild() {
+        for (model in listOf(610, 612, 613)) {
+            assertEquals(DriverStore.BUNDLED_ASSET_API29, DriverStore.bundledAssetFor(34) { "Adreno (TM) $model (Qualcomm), OpenGL ES 3.2" })
+        }
+        assertEquals(DriverStore.BUNDLED_ASSET, DriverStore.bundledAssetFor(34) { "Adreno (TM) 619 (Qualcomm), OpenGL ES 3.2" })
+    }
 }

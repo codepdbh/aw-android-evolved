@@ -300,7 +300,7 @@
     <string name="gyro_hint">Turning the phone turns the view, on top of what your finger or a controller\'s stick does: sideways as a compass needle turns, up and down by tipping the top edge. While aiming, only for as long as Aim is held.</string>
     <string name="gyro_sensitivity">Gyroscope sensitivity: %1$.2f×</string>
     <string name="gyro_missing">This device has no gyroscope the app can read.</string>
-    <string name="edit_controls_where">The on-screen pad is edited in the game: pause and choose “Edit controls”.</string>
+    <string name="edit_controls_where">The on-screen pad is edited in the game: touch the pencil at the top right, or pause and choose “Edit controls”.</string>
     <string name="forget_install">Forget the installed files</string>
     <string name="forget_explained">The files stay on the phone; the app simply stops using them, and the next install can point somewhere else.</string>
     <string name="section_storage">Storage</string>
@@ -531,7 +531,7 @@
     <string name="run_working">Running. Leaving the app does not end the game.</string>
 
     <!-- editing the pad -->
-    <string name="edit_pick_one">Touch a control to pick it up. Drag to move it, pinch to resize.</string>
+    <string name="edit_pick_one">Touch a control to pick it: drag to move, pinch to resize. With none picked, Size and Opacity change them all.</string>
     <string name="edit_selected">%1$s — drag to move, pinch to resize</string>
     <string name="edit_selected_fixed">%1$s — drag to move</string>
     <string name="edit_hint">Hidden controls are shown faintly here so they can be turned back on.</string>
@@ -636,7 +636,7 @@
     <string name="status_update">This update needs the game built again. It takes a few minutes. Your saves are kept.</string>
     <string name="status_update_charger">This update needs the game built again. That starts by itself on the charger (battery %1$d%%), or now with the large button.</string>
     <string name="setup_button_start">SET UP THE GAME</string>
-    <string name="setup_button_start_hint">3 steps. You need your .iso file.</string>
+    <string name="setup_button_start_hint">You need your own copy of the game: its folder or its .iso files.</string>
     <string name="setup_button_continue">CONTINUE SETUP</string>
     <string name="setup_button_building">BUILDING THE GAME · %1$d%%</string>
     <string name="setup_button_updating">UPDATING THE GAME · %1$d%%</string>
@@ -647,9 +647,9 @@
     <string name="setup_step_done">DONE</string>
     <!-- step 1: the disc image -->
     <string name="setup_disc_heading">Pick your disc image</string>
-    <string name="setup_disc_heading_two">Pick your two disc images</string>
+    <string name="setup_disc_heading_two">Choose your game</string>
     <string name="setup_disc_sentence">This app contains no game. It plays your own copy: the .iso file you made from your own %1$s disc. Look in Downloads or on the SD card. The file is only read.</string>
-    <string name="setup_disc_sentence_two">This app contains no game. It plays your own copy: the two .iso files you made from your own %1$s discs, the game disc and the install disc. Look in Downloads or on the SD card. The files are only read.</string>
+    <string name="setup_disc_sentence_two">This app contains no game. It plays your own copy of %1$s: choose the folder it is in, or the two .iso files made from your game disc and install disc. The files are only read, not copied.</string>
     <string name="setup_disc_second_heading">Now pick the second disc</string>
     <string name="setup_disc_second_install">The game disc is set up. Now pick the .iso file of the other disc, the install disc. The game needs both.</string>
     <string name="setup_disc_lost">Your .iso file is not where it was: %1$s. Put it back (an SD card, a moved file) and come back here, or pick it again.</string>
@@ -713,7 +713,7 @@
     <string name="game_help_title">Before you play</string>
     <string name="game_help_menu">Menu: tap Menu at the top right of the screen. On a controller, press Select and Start together.</string>
     <string name="game_help_settings">Settings: open the menu. Graphics, the on-screen buttons and controllers are all there.</string>
-    <string name="game_help_touch">Touch: the left stick moves; drag anywhere on the right half of the screen to look. Hold Fire and drag to aim while firing. The menu\'s Touch look and gyroscope sets how fast, and Edit controls moves the buttons.</string>
+    <string name="game_help_touch">Touch: the left stick moves; the right stick, or a drag anywhere on the right half of the screen, looks. Hold Fire and drag to aim while firing. The pencil at the top right moves the buttons and sets their size and opacity. On the game\'s first Brightness and margin screens, press left or right before A.</string>
     <string name="game_help_quit">Quit: open the menu, then choose Quit.</string>
     <string name="game_help_ok">OK</string>
     <string name="game_help_pad">On a controller: A closes this, Y closes it and does not show it again.</string>
