@@ -614,10 +614,31 @@ void vk::renderer::Resolve(const gpu::RegisterFile& r)
 
         Resolved& into = ResolveCopyFor(surfaceBase, true);
         // Sized for the whole surface, so the lower half has somewhere to go.
-        const uint32_t imageWidth = std::max(destX + width, std::min(destPitch.Pitch(), 4096u));
-        const uint32_t imageHeight = std::max(destY + height,
+        uint32_t imageWidth = std::max(destX + width, std::min(destPitch.Pitch(), 4096u));
+        uint32_t imageHeight = std::max(destY + height,
                                               std::min(destPitch.Height(), 4096u));
         const bool firstThisFrame = into.writtenFrame != g.frames;
+        // The whole scene's depth, drawn smaller, kept at the size it was
+        // drawn at: nothing is stretched, and what samples it reads the same
+        // place (SceneDepthKeptSmall).
+        const bool keptSmall = DrawnSmaller(*from) && SceneDepthKeptSmall() &&
+                               (firstThisFrame || (into.width == from->drawnWidth && into.height == from->drawnHeight)) &&
+                               !destX && !destY &&
+                               from->samples == VK_SAMPLE_COUNT_1_BIT && from->scale == 1 &&
+                               width >= g.scene.width && height >= g.scene.height &&
+                               imageWidth == g.scene.width && imageHeight == g.scene.height;
+        if (keptSmall)
+        {
+            width = imageWidth = from->drawnWidth;
+            height = imageHeight = from->drawnHeight;
+        }
+        else if (DrawnSmaller(*from) && !SceneDepthInParts())
+        {
+            Skip("resolve of a part of the scene's depth, drawn smaller");
+            ClearAfterResolve(r, control);
+            SubmitIfFilling();
+            return;
+        }
         // A multisampled surface is resolved straight into the copy, which a
         // rendering instance's resolve can do only where the rectangle sits
         // in the surface: at its first row (the scene's depth, every frame).
@@ -661,7 +682,7 @@ void vk::renderer::Resolve(const gpu::RegisterFile& r)
             // depth-only view, so its stencil is never read. The scene's
             // depth drawn smaller is stretched as its colour is, unfiltered.
             const VkImage intoImage = into.image;
-            if (DrawnSmaller(source))
+            if (DrawnSmaller(source) && !keptSmall)
             {
                 const VkImageBlit blit = SceneBlit(source, VK_IMAGE_ASPECT_DEPTH_BIT, at,
                                                    { int32_t(destX), int32_t(toY) }, across, rows);

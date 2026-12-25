@@ -188,6 +188,12 @@ namespace shader
     // operands of a constant bank instead of a fetch.
     enum class VertexConstants { Arena, Uniform };
 
+    // Where a shader's textures are. Indexed: in the one set of every
+    // texture, at the places its draw's record holds. Bound: in the draw's own
+    // set, each at a binding of its own (bindings::kBoundVertexTextures), so
+    // nothing is indexed and the record's words for them are not read.
+    enum class Textures { Indexed, Bound };
+
     // A module made for what it is drawn with rather than for anything
     // (docs/shaders.md, "A vertex shader made for the pixel shader it is
     // drawn with"). 0 is the module that fits everything: a vertex program
@@ -224,7 +230,7 @@ namespace shader
                           VertexArena arena = VertexArena::Storage,
                           PixelArena pixels = PixelArena::Storage,
                           VertexConstants vertexConstants = VertexConstants::Arena,
-                          uint32_t made = 0);
+                          uint32_t made = 0, Textures textures = Textures::Indexed);
 
     std::string Describe(const Translation& result);
 }

@@ -41,18 +41,18 @@ The app is structured into two separate processes in the Android manifest:
 - **Storage**: ~7-8 GB free internal storage for game assets.
 
 ### GPU & Vulkan Driver Requirements
-The renderer requires **Vulkan 1.1** with descriptor indexing: one set holds every texture, updated after it is bound and indexed non-uniformly ([What the renderer asks of a device](#what-the-renderer-asks-of-a-device)). Dynamic rendering and extended dynamic state (Vulkan 1.3, or their extensions) are used where a driver has both; without them it draws through render passes.
+The renderer requires **Vulkan 1.1** ([What the renderer asks of a device](#what-the-renderer-asks-of-a-device)). With descriptor indexing one set holds every texture; without it, or without room for that many, each draw has its own textures bound ([shaders.md](shaders.md#a-draws-own-textures)). Dynamic rendering and extended dynamic state (Vulkan 1.3, or their extensions) are used where a driver has both; without them it draws through render passes.
 
 #### Compatibility by SoC / GPU Architecture
 
 | SoC Family | GPU Architecture | Compatibility Status | Notes |
 | **Qualcomm Snapdragon (Flagship & Mid-Range)** | Adreno 6xx, 7xx (SD 865–8 Gen 3, **SD 778G / 778G+**, 782G, 7 Gen 1/2/3, 7+ Gen 2/3) | **Supported (100% Native)** | Vulkan 1.3 supported out of the box via stock drivers or sideloadable Mesa **Turnip** drivers (`Adreno 642L` on 778G+ has complete Turnip support). Solid 60 FPS at 720p/1080p. |
 | **Qualcomm Snapdragon (Entry Mid-Range)** | Adreno 619, 710 (SD 695, SD 6 Gen 1, SD 4 Gen 2) | **Supported (30–60 FPS)** | Supports Turnip and stock Vulkan 1.1/1.3. Playable with 60%–75% resolution scale. |
-| **Qualcomm Snapdragon (older mid-range)** | Adreno 610-619 (SD 662 / 665 / 680, 675, 710 / 712, 720G / 730 / 732G, 750G) | **Expected to run with Turnip; untested** | Their stock drivers of 2019-21 (512.502, 512.530) have no descriptor indexing and are refused; Turnip has it on every Adreno 6xx, and the app now gives these phones its bundled Turnip on Android 10 and 11 too ([Older Snapdragons](#older-snapdragons-adreno-610-619-android-10-and-11)). 20-30 FPS on an SD 7xx, by benchmark ratios to the Snapdragon 865 ([older-hardware.md](drafts/older-hardware.md#6-what-frame-rate-to-promise)). |
+| **Qualcomm Snapdragon (older mid-range)** | Adreno 610-619 (SD 662 / 665 / 680, 675, 710 / 712, 720G / 730 / 732G, 750G) | **Runs on a Redmi Note 8 (Adreno 610)** | With the bundled Turnip, and since December 2026 with the phone's own driver of 2019-21 (512.502) too, which has no descriptor indexing: each draw has its textures bound. The others are untested ([Older Snapdragons](#older-snapdragons-adreno-610-619-android-10-and-11)). |
 | **Google Tensor** | Mali-G78, Mali-G710, Mali-G715 (Pixel 6, 7, 8, 9) | **Expected to run; no phone tested** | Meets every requirement by its driver's report, every shader compiles with Arm's compiler ([Mali](#mali)). |
 | **Samsung Exynos** | AMD RDNA2 / RDNA3 Xclipse (Exynos 2200, 2400) | **Supported (100%)** | Native Vulkan 1.3 driver support. |
 | **MediaTek Dimensity, Samsung Exynos with Mali (Valhall and later)** | Mali-G57, G68, G77, G78, G610, G615, G710, G715, G720, Immortalis-G715 / G720 / G925 (Dimensity 700 to 9400, Helio G99, Exynos 1280 to 2100) | **Expected to run; no phone tested** | Driver r26 and later. Vulkan 1.1 drivers (r26 to r38) draw through render passes; BC textures are decoded by the runtime ([Mali](#mali)). |
-| **MediaTek Helio, older Exynos and Kirin (Mali Bifrost and Midgard)** | Mali-G31, G51, G52, G71, G72, G76, T-series (Helio G80 to G95, Exynos 9611 / 9820, Kirin 980 / 990) | **Not supported** | No descriptor indexing: 256 sampled images a stage, where the renderer binds every texture of the cache in one set. The run ends at start-up and the log's `device:` line says why. |
+| **MediaTek Helio, older Exynos and Kirin (Mali Bifrost and Midgard), PowerVR Rogue** | Mali-G51, G52, G71, G72, G76, PowerVR GE8300 / GE8320 / GM9446 (Helio G35 to G95, P35, P95, Exynos 9611 / 9820, Kirin 980 / 990) | **Expected to start; no phone tested** | No descriptor indexing: each draw has its textures bound. Their drivers' reports meet every requirement of that path; whether the picture is right and how fast it comes is for a phone to say. |
 
 ### Mali
 
@@ -73,7 +73,10 @@ No phone with a Mali has run this build. The Mali testing in this repository's h
 | Mali-G610, G710 | r32, r38 (1.1) | runs | render passes, BC in software, no shadow |
 | Mali-G610, G710, G715 | r38 (1.3), r54 (1.3, 1.4) | runs | dynamic rendering, BC in software; shadow from r44 |
 | Mali-G615, G720, Immortalis-G715, G720, G925 | r38, r44, r49 (1.3) | runs | dynamic rendering, BC in software; shadow from r44 |
-| Mali-G52, G76 | r26, r32, r49 | **refused** | no descriptor indexing (256 sampled images a stage) |
+| Mali-G51, G52, G71, G72, G76 | r18 to r51 | runs (since December 2026) | no descriptor indexing (256 sampled images a stage, 16 on r18): a draw's textures bound, render passes, BC in software |
+| PowerVR GE8300, GE8320, GM9446 | 1.300 to 1.473 | runs (since December 2026) | as the line above; the newer drivers cannot blit into a depth image |
+| Adreno 610, 619, stock | 512.502, 512.530 | runs (since December 2026) | as the line above; the 610 was run on a phone |
+| Adreno 512, stock | 512.331 | runs (since December 2026) | as the line above; 4_4_4_4 and 16-bit normalised textures written in other formats |
 | Adreno 650, stock and Turnip | 512.819, Mesa 26.0 | runs | a draw record a pixel (no fragment subgroup ballot), no shadow: as the Retroid Pocket Flip 2 does |
 | Adreno 740, stock and Turnip | 512.819, Mesa 25.3 | runs | a draw record a subgroup, no shadow: as the AYN Thor does |
 
@@ -108,9 +111,9 @@ In the order the runtime checks them; `tools/check_device_report.py` is the same
 | | Required: the run ends without it | Preferred: the fallback |
 |---|---|---|
 | Version | Vulkan 1.1 (SPIR-V 1.3 modules) | 1.3's dynamic rendering and extended dynamic state, or their extensions: else render passes, framebuffers and static pipeline state |
-| Features | descriptor indexing (sampled images update after bind, partially bound, update unused while pending), `shaderSampledImageArrayDynamicIndexing` and `...NonUniformIndexing`, `shaderDrawParameters` | `robustBufferAccess` (a warning), `textureCompressionBC` (decoded at upload by `bc_decoder.cpp` into RGBA8, RG8, R8; always on an Adreno), `occlusionQueryPrecise`, `samplerAnisotropy`, subgroup ballot in the fragment stage (else a record a pixel), `pipelineCreationCacheControl` (else the cache is one file), graphics pipeline libraries (else whole pipelines), multi-draw, non-seamless cube maps, mirror clamp to edge, present id and wait |
-| Limits | 65,536 update-after-bind sampled images and 4,096 samplers a stage and a set, 68 vertex output and fragment input components, three descriptor sets, two storage buffers a stage, one dynamic uniform buffer of 4 KB, `maxStorageBufferRange` x 3 of at least 32 MB | `maxStorageBufferRange` of 1 GB for the shadow of guest memory (else vertex data is copied into the arena), 32-bit index values (else 256 draw table entries) |
-| Formats | D24S8 or D32S8 as a depth attachment; RGBA8 and A2B10G10R10 drawn into, blended and sampled; RGBA8 as a storage image and blitted; each texture format of [textures.md](textures.md) sampled | 2x or 4x samples with a first-sample depth resolve (else 1x; off on Android unless asked) |
+| Features | `shaderDrawParameters` | descriptor indexing (sampled images update after bind, partially bound, update unused while pending) with `shaderSampledImageArrayDynamicIndexing` and `...NonUniformIndexing`: else a draw's textures are bound for it, at least 16 a pixel shader; `robustBufferAccess` (a warning), `textureCompressionBC` (decoded at upload by `bc_decoder.cpp` into RGBA8, RG8, R8; always on an Adreno), `occlusionQueryPrecise`, `samplerAnisotropy`, subgroup ballot in the fragment stage (else a record a pixel), `pipelineCreationCacheControl` (else the cache is one file), graphics pipeline libraries (else whole pipelines), multi-draw, non-seamless cube maps, mirror clamp to edge, present id and wait |
+| Limits | 16 sampled images and samplers a stage, 68 vertex output and fragment input components, three descriptor sets, two storage buffers a stage, one dynamic uniform buffer of 4 KB, `maxStorageBufferRange` x 3 of at least 32 MB | 65,536 update-after-bind sampled images and 4,096 samplers a stage and a set (else as above), `maxStorageBufferRange` of 1 GB for the shadow of guest memory (else vertex data is copied into the arena), 32-bit index values (else 256 draw table entries) |
+| Formats | D24S8 or D32S8 as a depth attachment; RGBA8 and A2B10G10R10 drawn into, blended and sampled; RGBA8 as a storage image and blitted; each texture format of [textures.md](textures.md) sampled, but 4_4_4_4, 16, 16_16 and 16_16_16_16, which are written as RGBA8 and half floats where they are not | 2x or 4x samples with a first-sample depth resolve (else 1x; off on Android unless asked) |
 | Not used | push constants in the pipeline layout (the backdrop's own layout has 64 bytes), timeline semaphores, 64-bit integers or atomics in shaders, tessellation, geometry shaders | |
 
 ---
@@ -298,6 +301,35 @@ Asked for by a player who plays with touch only and has two thumbs for four jobs
 **First shot, measured** (`tools/aim_fire.py`, the same phone and scene, the default 200 ms, 27 November 2026): with Fire held the game's poll saw the left trigger 14 and 24 ms after the finger and the right trigger 214 and 223 ms after it (201 and 199 ms after the left one; a frame is 33 ms), and let go of both together 3 and 20 ms after the finger came up. A tap of 40 ms: left trigger at 24 ms, right at 224, both let go at 291 (the shot held 67 ms). With Aim already toggled on: the right trigger at 8 ms, the left one never changed and was still held when Fire came up. With the setting off: the right trigger alone at 18 to 24 ms. A picture with Fire held shows the holographic sight up, the muzzle flash and both the Aim and the Fire button lit (`hold-on.png` in the run's folder).
 
 `python tools/aim_fire.py --device <serial> --apks <folder> --out <folder> cod4-campaign [--fps 30]` plays the scenario to where the level is in play and puts a finger on Fire with `adb shell input`: held, tapped (30 ms), with Aim toggled on first, and dragged, then the same with the setting off. It sets three records on the phone's uptime clock side by side: the debug build's `TouchTrigger` line in logcat (when the finger came down and up), the game's `trigger: lt … rt … at … ms` line in `game.log` (what its poll saw, runtime/android/input.cpp, with `MW2_TRACE_LOOK=1`) and the `look:` lines' zoom factor and time. Exit 1 when an order or a time is wrong.
+
+### The on-screen aim stick (`runtime/aim_stick.h`)
+
+The title's own stick is made for a gamepad: a fifth of its travel does
+nothing, the weaker axis is held back so that a diagonal bends to the nearer
+axis, and the turn builds up over time. Under a thumb that is slow and vague.
+For the on-screen stick the runtime takes the title's turn rates over in
+`AimAssist_ApplyTurnRates` (campaign, and the disc's multiplayer):
+
+- the push is one vector, so a diagonal keeps its direction;
+- its rate is a curve of its length (**Curve**: straight, 1.6 unless chosen,
+  2.2), up to 300 degrees a second across and 170 up and down, 150 and 95
+  with the sights up, and 60% more at the very edge;
+- it answers at once, with no build-up;
+- the title's slowdown near a target is kept, as is all of its aim assist
+  that is not the stick's;
+- the push is measured from where the thumb lands, not from the ring's middle,
+  and a thumb that goes past the edge takes the origin along, so coming back
+  answers at once.
+
+Settings, Controls has its speed, its speed with the sights up and its curve,
+and so has the game's menu. A physical gamepad is untouched. TU17's
+multiplayer has no such function named here: there the push only starts past
+the title's dead zone.
+
+On a Redmi Note 8, in the campaign, degrees a second before and after: a tenth
+of the travel 0.3 and 2.5, a quarter 4.6 and 24, a half 39 and 91, the edge
+214 and 399, a diagonal half push 27 by 9 and 63 by 36.
+`tests/aim_stick_test.cpp` has the rules; `MW2_TRACE_LOOK=1` logs `look: stick`.
 
 ### The movement stick: floating, and auto-sprint (`MoveStick.kt`)
 Asked for by the same player and by issue 1 of the aw-recomp repository: two switches, both off to begin with, in **Settings → Controls** and in a game **Menu → Touch look and gyroscope** (`Prefs.floatingStick`, `Prefs.autoSprint`). The right half of the screen is already a swipe-to-look area, so the "dynamic stick" of Call of Duty: Mobile that they mean is the movement stick on the left, and it is that one that floats.

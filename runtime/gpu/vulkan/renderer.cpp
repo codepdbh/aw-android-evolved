@@ -117,6 +117,7 @@ static void RollbackInitialise()
         }
         slot.memorySet = VK_NULL_HANDLE;
     }
+    DestroyBoundTextures();
     if (g.descriptors)
     {
         vkDestroyDescriptorPool(g.device, g.descriptors, nullptr);

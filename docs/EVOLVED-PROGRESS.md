@@ -10,10 +10,11 @@ Cada línea dice qué se comprobó y cómo. Lo que no se ha probado, lo dice.
 | App propia (`com.androidevolved.aw`) | Compila y pasa sus pruebas unitarias |
 | Launcher | Probado en el Redmi Note 8: configuración, permisos y arranque |
 | Elegir la carpeta del juego y jugar desde ella sin copiarla | Probado en el Redmi Note 8 |
+| Joystick de apuntar en pantalla | Rehecho y medido en campaña y multijugador: ver abajo |
 | Controles táctiles con iconos | Probados en el teléfono: gatillo, X, clic del joystick derecho, y el joystick derecho mueve la cámara |
 | Editor de controles | Probado: el botón del lápiz lo abre, los botones se arrastran, la posición se conserva al reiniciar y se puede restablecer. Los deslizadores de tamaño y transparencia aparecen; su efecto no se ha comprobado |
 | Imagen en la partida | Correcta. Antes salía negra: ver abajo |
-| Campaña en el Redmi Note 8 | Se juega con Turnip (su driver de fábrica, 512.502, no tiene *descriptor indexing*). Solo se ha jugado el comienzo de Seúl |
+| Campaña en el Redmi Note 8 | Se juega con Turnip y con su driver de fábrica (512.502, sin *descriptor indexing*). Solo se ha jugado el comienzo de Seúl |
 | Multijugador en el Redmi Note 8 | Arranca en español. Una partida de duelo por equipos en Retreat con 6 bots se jugó dos minutos sin cierres. Por internet, sin probar |
 
 ## Rendimiento en el Redmi Note 8
@@ -68,17 +69,51 @@ una Adreno 610. Otros drivers sin esa extensión tendrían el mismo fallo.
 
 ## Compatibilidad de GPU
 
-El renderizador necesita Vulkan 1.1 con *descriptor indexing*. No hay ningún
-teléfono de la tabla para probarlo: es lo que dicen los drivers publicados,
-no un resultado.
+El renderizador necesita Vulkan 1.1. Con *descriptor indexing* usa un solo
+conjunto con todas las texturas; sin él, desde la v0.2.2, enlaza las de cada
+dibujo (`runtime/gpu/vulkan/renderer_bound.cpp`). El segundo camino se probó en
+el Redmi Note 8 con el driver de fábrica de Qualcomm, que antes se rechazaba:
+
+| Redmi Note 8, driver 512.502 | fps |
+|---|---|
+| Cápsula del comienzo de Seúl | mediana 34-36, mínimo 27-31 |
+| Multijugador, Retreat, con bots | mediana 41, mínimo 24 |
+| Primera preparación de los shaders | unos 2 minutos, una vez |
+
+Ese driver no puede ampliar una imagen de profundidad y la escena se dibujaba
+siempre entera (17 fps). Ahora la profundidad se guarda al tamaño dibujado.
+
+El resto es lo que dicen los drivers publicados en vulkan.gpuinfo.org según
+`tools/check_device_report.py`, no un resultado en un teléfono:
 
 | GPU | Chips | Qué se espera |
 |---|---|---|
 | Mali Valhall (G57, G68, G77 y posteriores) | Helio G99, Dimensity, Exynos 1080 en adelante | Cumple los requisitos; sin probar |
 | Xclipse | Exynos 2200, 2400 | Cumple los requisitos según su driver; sin probar |
 | PowerVR serie B (BXM-8-256) | Dimensity 930 | Su driver publica `VK_EXT_descriptor_indexing`; límites y rendimiento sin comprobar |
-| Mali Bifrost (G52, G76) | Helio G80 a G95, Exynos 9611, 9820 | No arranca: su driver no tiene la extensión |
-| PowerVR Rogue (GE8320 y similares) | Helio G35, P35 | No arranca, salvo que un driver nuevo la añada |
+| Mali Bifrost (G51, G52, G71, G72, G76) | Helio G80 a G95, Exynos 9611, 9820, Kirin 980 | Cumple los requisitos del segundo camino; sin probar |
+| PowerVR Rogue (GE8300, GE8320, GM9446) | Helio G35, P35, P95 | Igual; son chips lentos |
+| Adreno 5xx (512) | Snapdragon 636, 660 | Igual; algunas texturas se convierten a otro formato, y esa conversión sí se vio bien en el Redmi |
 
-Para las dos últimas filas hace falta un segundo camino en el renderizador,
-con descriptores por dibujo. No está hecho.
+En el Redmi con Turnip el segundo camino no va más rápido que el primero
+(mediana 36 frente a 39), así que solo se usa donde hace falta.
+
+## Joystick de apuntar
+
+El del juego está hecho para un mando: ignora el primer 20 % del recorrido,
+frena el eje más débil y tarda en acelerar. El de la pantalla tiene ahora su
+propia respuesta (`runtime/aim_stick.h`). Grados por segundo medidos en el
+Redmi Note 8 con toques reales:
+
+| Empuje | Antes | Ahora |
+|---|---|---|
+| Una décima parte | 0,3 | 2,5 |
+| Un cuarto | 4,6 | 24 |
+| Medio | 39 | 91 |
+| Hasta el borde | 214 | 399 |
+| Diagonal a medio empuje (horizontal y vertical) | 27 y 9 | 63 y 36 |
+| Con la mira, medio | 5 | 21 |
+| Con la mira, borde | 55 | 92 |
+
+Las dos últimas filas son del multijugador. Conserva el frenado del juego cerca
+de un enemigo, pero eso no se ha comprobado delante de uno.

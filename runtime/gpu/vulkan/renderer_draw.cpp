@@ -147,7 +147,8 @@ namespace vk::renderer::detail
     // is a whole number of times the size the title gave it: [0] for the
     // frame's scale, [1] for the shadow maps' where it differs.
     void TexturesFor(const gpu::RegisterFile& r, const shader::Translation& vertex,
-                     const shader::Translation& pixel, uint32_t* record, uint32_t (&scaled)[2])
+                     const shader::Translation& pixel, uint32_t* record, uint32_t (&scaled)[2],
+                     DrawnTextures& drawn)
     {
         const uint32_t mask = vertex.textureMask | pixel.textureMask;
         scaled[0] = scaled[1] = 0;
@@ -297,19 +298,24 @@ namespace vk::renderer::detail
                     ids[slot] = vk::textures::NoteDrawnInWorld(ids[slot]);
             if (g.drawRecord) NoteDrawTexture(slot, fetch, ids[slot], false);
         }
+        // A draw's own set has them by their order, and its record nothing: the
+        // draws that differ in their textures alone then share a record.
+        const bool own = vk::pipeline::BoundTextures();
         const bool texels = vk::pipeline::PixelTexels();
         uint32_t* texel = record + bindings::kRecordPixelTexels;
         for (uint32_t bits = pixel.textureMask; bits; bits &= bits - 1)
         {
             const uint32_t slot = uint32_t(std::countr_zero(bits));
             const uint8_t kind = pixel.textureKinds[slot];
+            const float* perTexel = nullptr;
+            const uint32_t handle = vk::textures::Handle(ids[slot], kind, texels ? &perTexel : nullptr);
+            if (own && drawn.pixel < vk::pipeline::BoundPixelTextures()) drawn.handles[drawn.pixel++] = handle;
             if (!texels)
             {
-                record[bindings::kRecordTextures + slot] = vk::textures::Handle(ids[slot], kind);
+                if (!own) record[bindings::kRecordTextures + slot] = handle;
                 continue;
             }
-            const float* perTexel = nullptr;
-            texel[0] = vk::textures::Handle(ids[slot], kind, &perTexel);
+            texel[0] = own ? 0 : handle;
             // The fetch constant's LOD bias, ten bits of 32nds, and its
             // exponent adjust, six bits, both signed, as the title has them
             // whether or not it names a texture; in a scene surface drawn
@@ -337,7 +343,10 @@ namespace vk::renderer::detail
         for (uint32_t bits = vertex.textureMask; bits; bits &= bits - 1)
         {
             const uint32_t slot = uint32_t(std::countr_zero(bits));
-            record[vertexWords + slot] = vk::textures::Handle(ids[slot], vertex.textureKinds[slot]);
+            const uint32_t handle = vk::textures::Handle(ids[slot], vertex.textureKinds[slot]);
+            if (!own) record[vertexWords + slot] = handle;
+            else if (drawn.vertex < vk::pipeline::BoundVertexTextures())
+                drawn.handles[drawn.pixel + drawn.vertex++] = handle;
         }
     }
 
@@ -455,6 +464,7 @@ namespace vk::renderer::detail
         {
             kPipeline = 1, kViewport = 2, kScissor = 4, kDepthBias = 8, kStencil = 16,
             kIndexBuffer = 32, kIndexed = 64, kFaces = 128, kDepthTests = 256, kPixelConstants = 512,
+            kTextures = 1024,
         };
         uint32_t set = 0;
         VkPipeline pipeline = VK_NULL_HANDLE;
@@ -474,6 +484,7 @@ namespace vk::renderer::detail
         // (bindings::kPixelConstants), and the vertex constants' window
         // (bindings::kVertexConstants), in the order of their bindings.
         VkDescriptorSet memorySet = VK_NULL_HANDLE;
+        VkDescriptorSet textureSet = VK_NULL_HANDLE;    // the draw's own, set 1 (BoundTextureSet)
         uint32_t pixelConstants = 0;
         uint32_t vertexWindow = 0;
         bool joins = false;
@@ -538,6 +549,12 @@ namespace vk::renderer::detail
             // The whole arena, as 32-bit indices (EncodeIndices16), or the
             // kept indices' buffer, as 16-bit ones (MW2_INDEX_CACHE).
             if (set & kIndexBuffer) vkCmdBindIndexBuffer(command, indexBuffer, 0, indexType);
+            // Before set 2, as the lower set's binding is what a driver may
+            // take the higher one's with.
+            if (set & kTextures)
+                vkCmdBindDescriptorSets(command, VK_PIPELINE_BIND_POINT_GRAPHICS,
+                                        static_cast<VkPipelineLayout>(vk::pipeline::Layout()),
+                                        bindings::kTextureSet, 1, &textureSet, 0, nullptr);
             if (set & kPixelConstants)
             {
                 static_assert(bindings::kPixelConstants < bindings::kVertexConstants);
@@ -1271,7 +1288,8 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
     std::memset(values, 0, recordWords * 4);
     uint32_t scaledSlots[2]{};
     gpu::detail::SetCurrentDrawStage("Draw_TexturesFor");
-    TexturesFor(r, vertex->translation, pixel->translation, values, scaledSlots);
+    DrawnTextures drawnTextures;
+    TexturesFor(r, vertex->translation, pixel->translation, values, scaledSlots, drawnTextures);
 
     VkViewport viewport{};
     ViewportOf(r, scissor, viewport);
@@ -1573,6 +1591,23 @@ void vk::renderer::detail::DrawInSlot(const gpu::RegisterFile& r, const DrawCall
             op.memorySet = g.slots[g.slot].memorySet;
             op.pixelConstants = bound.pixelConstants == UINT32_MAX ? 0 : bound.pixelConstants;
             op.vertexWindow = bound.vertexWindow == UINT32_MAX ? 0 : bound.vertexWindow;
+        }
+    }
+
+    // The draw's own textures, where they are a set. A program that samples
+    // none reads none, and keeps whatever set is there.
+    if (drawnTextures.pixel + drawnTextures.vertex)
+    {
+        if (drawnTextures.pixel < uint32_t(std::popcount(pixelTextures)) ||
+            drawnTextures.vertex < uint32_t(std::popcount(vertexTextures)))
+        { Skip("more textures than the device gives a shader"); return; }
+        const VkDescriptorSet textures = BoundTextureSet(drawnTextures);
+        if (!textures) { Skip("no descriptor set for a draw's textures"); return; }
+        if (bound.textures != textures)
+        {
+            op.set |= DrawOp::kTextures;
+            op.textureSet = textures;
+            bound.textures = textures;
         }
     }
 

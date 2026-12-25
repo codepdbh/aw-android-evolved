@@ -253,6 +253,9 @@ void android::driver::Select(const char* directory, const char* libraryName)
     std::lock_guard lock(g_lock);
     g_directory = directory ? directory : "";
     g_libraryName = libraryName ? libraryName : "";
+    // MW2_SYSTEM_DRIVER=1: the phone's own whatever the app chose, to see
+    // what it does without going through the app's settings.
+    if (env::Flag("MW2_SYSTEM_DRIVER")) g_directory.clear();
     if (g_directory.empty() || g_libraryName.empty())
         LOGI("driver: the system's Vulkan");
     else

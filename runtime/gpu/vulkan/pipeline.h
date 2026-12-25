@@ -163,6 +163,14 @@ namespace vk::pipeline
     // Adreno under Turnip and under NVK, and as MW2_PIXEL_TEXELS says where
     // the device has such views.
     bool     PixelTexels();
+    // Whether a draw's textures are a set of its own, bound for it
+    // (bindings::kBoundVertexTextures), rather than places in the one set of
+    // every texture: where the device has no descriptor indexing, or too
+    // little room for that set, and as MW2_BOUND_TEXTURES says. The most a
+    // pixel shader may sample there, and a vertex shader.
+    bool     BoundTextures();
+    uint32_t BoundPixelTextures();
+    uint32_t BoundVertexTextures();
     // Whether a sampler may be made with the mirror-once address mode
     // (VK_KHR_sampler_mirror_clamp_to_edge).
     bool     MirrorClampToEdge();

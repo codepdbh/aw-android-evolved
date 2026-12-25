@@ -105,19 +105,23 @@ namespace
         shader::VertexArena arena;
         shader::PixelArena pixels;
         shader::VertexConstants vertexConstants;
+        shader::Textures textures = shader::Textures::Indexed;
     };
     constexpr Way kWays[] = {
         { "arena", shader::PixelConstants::Arena, shader::VertexOrder::Guest, shader::VertexArena::Storage,
           shader::PixelArena::Storage, shader::VertexConstants::Arena },
         { "texels", shader::PixelConstants::Uniform, shader::VertexOrder::Host, shader::VertexArena::Texels,
           shader::PixelArena::Texels, shader::VertexConstants::Uniform },
+        // A device without descriptor indexing.
+        { "bound", shader::PixelConstants::Uniform, shader::VertexOrder::Host, shader::VertexArena::Storage,
+          shader::PixelArena::Storage, shader::VertexConstants::Arena, shader::Textures::Bound },
     };
 
     shader::Translation Make(shader::Type type, const Program& program, const Way& way, uint32_t made)
     {
         return shader::Translate(type, program.words.data(), program.words.size(), false,
                                  shader::PixelRecord::Subgroup, way.constants, way.order, way.arena, way.pixels,
-                                 way.vertexConstants, made);
+                                 way.vertexConstants, made, way.textures);
     }
 
     constexpr uint32_t kRecordLocation = 16;       // bindings::kRecordLocation

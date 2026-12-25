@@ -51,7 +51,7 @@ namespace
         Translator(shader::Type type, const uint32_t* words, size_t count, bool scaled,
                    shader::PixelRecord record, shader::PixelConstants constants,
                    shader::VertexOrder order, shader::VertexArena arena, shader::PixelArena pixels,
-                   shader::VertexConstants vertexConstants, uint32_t made)
+                   shader::VertexConstants vertexConstants, uint32_t made, shader::Textures textures)
             : m_type(type), m_words(words), m_count(count), m_scaled(scaled),
               m_waterfall(type == shader::Type::Pixel && record == shader::PixelRecord::Subgroup &&
                           Writes(made, shader::form::kRecord)),
@@ -60,7 +60,8 @@ namespace
                                        vertexConstants == shader::VertexConstants::Uniform),
               m_exchange(order == shader::VertexOrder::Guest),
               m_texels(type == shader::Type::Vertex && arena == shader::VertexArena::Texels),
-              m_pixelTexels(pixels == shader::PixelArena::Texels), m_made(made) {}
+              m_pixelTexels(pixels == shader::PixelArena::Texels), m_made(made),
+              m_boundTextures(textures == shader::Textures::Bound) {}
 
         // Whether a module of form `made` has the part `bit` names
         // (shader::form): the module that fits everything has every part.
@@ -198,6 +199,8 @@ namespace
         // The module's form (shader::form), 0 for the one that fits
         // everything.
         uint32_t m_made;
+        bool m_boundTextures;               // shader::Textures::Bound
+        Id m_boundVariables[32]{};          // a slot's own image and sampler there
 
         Module m_module;
         shader::Translation m_result;
@@ -779,7 +782,7 @@ namespace
             }
         }
 
-        uint32_t texels = 0;
+        uint32_t texels = 0, bound = 0;
         for (uint32_t slot = 0; slot < 32; slot++)
         {
             if (!(m_result.textureMask & (1u << slot))) continue;
@@ -821,6 +824,21 @@ namespace
                 Module::EmitString(m_module.Debug(), Op::Name, { variable }, name);
                 return variable;
             };
+            // Or the slot's own, at the next binding of the stage's.
+            if (m_boundTextures)
+            {
+                const Id pointer = m_module.Pointer(StorageClass::UniformConstant, m_textureTypes[slot]);
+                const Id variable = m_module.Allocate();
+                Module::Emit(m_module.Declarations(), Op::Variable,
+                             { pointer, variable, uint32_t(StorageClass::UniformConstant) });
+                Module::Emit(m_module.Decorations(), Op::Decorate,
+                             { variable, uint32_t(Decoration::DescriptorSet), bindings::kTextureSet });
+                Module::Emit(m_module.Decorations(), Op::Decorate,
+                             { variable, uint32_t(Decoration::Binding),
+                               bound++ + (m_type == shader::Type::Vertex ? bindings::kBoundVertexTextures : 0u) });
+                m_boundVariables[slot] = variable;
+                continue;
+            }
             if (!m_imageArrays[kind])
                 m_imageArrays[kind] = declare(image, bindings::kImageCount, bindings::kImages,
                                               kind == 2 ? "volumes" : kind == 1 ? "cubes" : "images");
@@ -2162,7 +2180,7 @@ namespace
         else
         {
             m_module.RequireCapability(kCapabilityImageQuery);
-            handle = RecordWord((m_type == shader::Type::Vertex
+            if (!m_boundTextures) handle = RecordWord((m_type == shader::Type::Vertex
                                      ? (m_pixelTexels ? bindings::kRecordTexelVertexTextures
                                                       : bindings::kRecordVertexTextures)
                                      : bindings::kRecordTextures) + slot);
@@ -2177,7 +2195,7 @@ namespace
         // saying otherwise makes the driver fetch each pixel's texture on its
         // own: three milliseconds a frame on Adreno. Without the waterfall
         // they are a pixel's own, as a vertex's are.
-        const bool perInvocation = !m_waterfall;
+        const bool perInvocation = !m_waterfall && !m_boundTextures;
         if (perInvocation)
         {
             m_module.RequireExtension("SPV_EXT_descriptor_indexing");
@@ -2190,20 +2208,29 @@ namespace
                              { id, uint32_t(Decoration::NonUniform) });
             return id;
         };
-        Id imageIndex = Emit(Op::BitwiseAnd, m_uint,
-                             { handle, m_module.ConstantU((1u << bindings::kHandleImageBits) - 1) });
-        Id samplerIndex = Emit(Op::ShiftRightLogical, m_uint,
-                               { handle, m_module.ConstantU(bindings::kHandleImageBits) });
-        const uint32_t kind = m_result.textureKinds[slot];
-        Id bare = nonUniform(Emit(Op::Load, m_textureImageTypes[slot],
-                       { nonUniform(Emit(Op::AccessChain,
-                              m_module.Pointer(StorageClass::UniformConstant, m_textureImageTypes[slot]),
-                              { m_imageArrays[kind], imageIndex })) }));
-        Id samplerObject = nonUniform(Emit(Op::Load, m_module.Sampler(),
-                                { nonUniform(Emit(Op::AccessChain,
-                                       m_module.Pointer(StorageClass::UniformConstant, m_module.Sampler()),
-                                       { m_samplers, samplerIndex })) }));
-        Id sampler = nonUniform(Emit(Op::SampledImage, m_textureTypes[slot], { bare, samplerObject }));
+        Id bare = 0, sampler = 0;
+        if (m_boundTextures)
+        {
+            sampler = Emit(Op::Load, m_textureTypes[slot], { m_boundVariables[slot] });
+            if (!texels) bare = Emit(Op::Image, m_textureImageTypes[slot], { sampler });
+        }
+        else
+        {
+            Id imageIndex = Emit(Op::BitwiseAnd, m_uint,
+                                 { handle, m_module.ConstantU((1u << bindings::kHandleImageBits) - 1) });
+            Id samplerIndex = Emit(Op::ShiftRightLogical, m_uint,
+                                   { handle, m_module.ConstantU(bindings::kHandleImageBits) });
+            const uint32_t kind = m_result.textureKinds[slot];
+            bare = nonUniform(Emit(Op::Load, m_textureImageTypes[slot],
+                           { nonUniform(Emit(Op::AccessChain,
+                                  m_module.Pointer(StorageClass::UniformConstant, m_textureImageTypes[slot]),
+                                  { m_imageArrays[kind], imageIndex })) }));
+            Id samplerObject = nonUniform(Emit(Op::Load, m_module.Sampler(),
+                                    { nonUniform(Emit(Op::AccessChain,
+                                           m_module.Pointer(StorageClass::UniformConstant, m_module.Sampler()),
+                                           { m_samplers, samplerIndex })) }));
+            sampler = nonUniform(Emit(Op::SampledImage, m_textureTypes[slot], { bare, samplerObject }));
+        }
         Id size = 0;
         if (!texels)
         {
@@ -3321,10 +3348,10 @@ namespace
 shader::Translation shader::Translate(Type type, const uint32_t* words, size_t count,
                                       bool scaled, PixelRecord record, PixelConstants constants,
                                       VertexOrder order, VertexArena arena, PixelArena pixels,
-                                      VertexConstants vertexConstants, uint32_t made)
+                                      VertexConstants vertexConstants, uint32_t made, Textures textures)
 {
     Translator translator(type, words, count, scaled, record, constants, order, arena, pixels,
-                          vertexConstants, made);
+                          vertexConstants, made, textures);
     return translator.Run();
 }
 

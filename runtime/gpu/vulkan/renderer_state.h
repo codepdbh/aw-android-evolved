@@ -702,6 +702,8 @@ namespace vk::renderer::detail
             uint32_t pixelConstants = UINT32_MAX;
             // And the vertex constants' window (bindings::kVertexConstants).
             uint32_t vertexWindow = UINT32_MAX;
+            // The draw's own textures (BoundTextureSet).
+            VkDescriptorSet textures = VK_NULL_HANDLE;
         };
         Bound bound;
 
@@ -1270,6 +1272,15 @@ namespace vk::renderer::detail
     // blit that stretches the title's rectangle out of that part.
     bool StartScene();
     bool Stretches(VkFormat format, bool depth);
+    // The scene's depth drawn smaller is copied out as it is, into a copy of
+    // the part's own size, and a fetch's coordinates, which are over the
+    // whole image, find the same place in it. Where the device cannot blit
+    // into a depth image (Qualcomm's own driver, the newer PowerVR ones), or
+    // MW2_SCENE_DEPTH_SMALL says so (renderer_scene.cpp).
+    bool SceneDepthKeptSmall();
+    // A resolve of a part of it alone, which that cannot do: the scene keeps
+    // its size from here on where the device has no such blit.
+    bool SceneDepthInParts();
     void SceneFrame(bool world);
     // The share the scene is drawn at this frame, for what follows the
     // device's frames beside it (adaptive.h).
@@ -1370,6 +1381,18 @@ namespace vk::renderer::detail
     // they had filled their part of the share (renderer_arena.cpp).
     void BeginKeptVertices();
     inline uint8_t* ArenaAt(uint32_t at) { return g.arenaMapped + g.arenaBase + at; }
+    // Where a draw's textures are a set of its own (renderer_bound.cpp): the
+    // set that has them, made or the one made for the same textures earlier
+    // in the slot's frame. The slot's go when it next begins a frame, and all
+    // of them with the device.
+    struct DrawnTextures
+    {
+        uint32_t handles[bindings::kTextureSlots + bindings::kBoundMostVertexTextures];
+        uint32_t pixel = 0, vertex = 0;     // how many of each, the pixel shader's first
+    };
+    VkDescriptorSet BoundTextureSet(const DrawnTextures& drawn);
+    void BeginBoundTextures();
+    void DestroyBoundTextures();
     // How many dynamic offsets set 2 is bound with: the pixel constants', and
     // the vertex constants' after them, where each is a uniform block.
     inline uint32_t DynamicOffsets()

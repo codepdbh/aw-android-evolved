@@ -56,6 +56,15 @@ namespace vk::bindings
     constexpr uint32_t kSamplerCount = 4096;
     // A slot's word in the record: the image's index, then the sampler's.
     constexpr uint32_t kHandleImageBits = 16;
+    // On a device without descriptor indexing (vk::pipeline::BoundTextures)
+    // set 1 is instead the textures of one draw: a combined image and sampler
+    // a binding, the pixel shader's from 0 on and the vertex shader's from
+    // kBoundVertexTextures on, each in the order of the slots its program
+    // samples (Translation::textureMask). A set is bound where a draw's
+    // textures are not the last one's (renderer_bound.cpp), and the shaders
+    // index nothing.
+    constexpr uint32_t kBoundVertexTextures = 32;
+    constexpr uint32_t kBoundMostVertexTextures = 4;
 
     // Set 2: the frame arena as an array of dwords, where the constant blocks
     // are, and what the draw's vertex fetches read: a vertex fetch constant

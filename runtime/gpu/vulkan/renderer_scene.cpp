@@ -198,6 +198,34 @@ namespace vk::renderer::detail
         return (properties.optimalTilingFeatures & wanted) == wanted;
     }
 
+    namespace
+    {
+        bool DepthBlits()
+        {
+            static const bool blits = Stretches(g.depthFormat, true);
+            return blits;
+        }
+    }
+
+    bool SceneDepthKeptSmall()
+    {
+        static const bool small = env::Text("MW2_SCENE_DEPTH_SMALL") ? env::Flag("MW2_SCENE_DEPTH_SMALL")
+                                                                      : !DepthBlits();
+        return small;
+    }
+
+    bool SceneDepthInParts()
+    {
+        if (DepthBlits()) return true;
+        if (g.scene.on)
+        {
+            g.scene.on = false;
+            LOGW("renderer: the scene keeps its whole size from here on: the title reads a part of its depth, and"
+                 " this device cannot stretch a depth image");
+        }
+        return false;
+    }
+
     bool StartScene()
     {
         State::Scene& scene = g.scene;

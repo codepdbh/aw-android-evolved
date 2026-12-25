@@ -9,7 +9,7 @@ de Xbox 360. No pidas ni compartas los archivos del juego, ni el código que la 
 |---|---|
 | Teléfono | Android 8.0 o posterior, de **64 bits** (arm64-v8a) |
 | Memoria | 4 GB de RAM. Con menos no se ha probado |
-| Chip gráfico | Vulkan 1.1 con *descriptor indexing* (ver la tabla de abajo) |
+| Chip gráfico | Vulkan 1.1 (ver la tabla de abajo) |
 | Juego | Tus **dos discos** de Xbox 360, edición USA/Europa: el del juego y el de instalación. Valen las dos imágenes `.iso` o una carpeta con los archivos ya extraídos |
 | Espacio | Lo que ocupe tu copia (unos 12 GB extraída) y 1 GB más mientras se compila |
 | Internet | Solo la primera vez, para descargar las herramientas de compilación (unos 45 MB) |
@@ -24,14 +24,19 @@ tiene que aparecer `arm64-v8a`.
 
 | GPU | Ejemplos | Estado |
 |---|---|---|
-| Adreno 610 | Snapdragon 665 (Redmi Note 8) | **Probado** |
+| Adreno 610 | Snapdragon 665 (Redmi Note 8) | **Probado**, con Turnip y con el controlador del teléfono |
 | Adreno 830 | Snapdragon 8 Elite (Galaxy S25 Ultra) | **Probado** desde la v0.2.1: el comienzo de la campaña |
 | Otras Adreno 6xx, 7xx y 8xx | Otros Snapdragon | Sin probar |
 | Mali Valhall (G57, G68, G77 y posteriores) | Helio G99, Dimensity | Sin probar |
 | Xclipse | Exynos 2200, 2400 | Sin probar |
 | PowerVR serie B | Dimensity 930 | Sin probar |
-| Mali Bifrost (G52, G76) | Helio G80 a G95, Exynos 9611, 9820 | No arranca |
-| PowerVR Rogue (GE8320) | Helio G35, P35 | No arranca |
+| Mali Bifrost (G51, G52, G71, G72, G76) | Helio G80 a G95, Exynos 9611, 9820, Kirin 980 | Sin probar. Debería arrancar desde la v0.2.2 |
+| PowerVR Rogue (GE8320, GM9446) | Helio G35, P35, P95 | Sin probar. Debería arrancar desde la v0.2.2; son chips lentos |
+| Adreno 5xx | Snapdragon 636, 660 | Sin probar. Debería arrancar desde la v0.2.2 |
+
+«Debería arrancar» quiere decir que los datos publicados de su controlador cumplen lo que pide el juego, no que alguien
+lo haya visto funcionar. Si lo pruebas en uno de esos teléfonos, cuéntalo en un *issue* con el registro que ofrece
+«Compartir registro», funcione o no.
 
 ## Instalación
 
@@ -61,6 +66,9 @@ Redmi Note 8 usó código compilado en un PC. Si falla, abre un *issue* con el r
 
 Se juega con los botones de la pantalla o con un mando. El botón del lápiz abre el editor, donde puedes mover los
 botones y cambiar su tamaño y transparencia.
+
+El joystick derecho mueve la cámara. Su velocidad, su velocidad al apuntar con la mira y su curva se cambian en Ajustes o
+en el menú de la partida.
 
 ## Si algo falla
 

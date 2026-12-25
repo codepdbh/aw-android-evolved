@@ -40,6 +40,9 @@ bool     vk::pipeline::UniformVertexConstants() { return false; }
 bool     vk::pipeline::HostOrderVertices() { return false; }
 bool     vk::pipeline::VertexTexels() { return false; }
 bool     vk::pipeline::PixelTexels() { return false; }
+bool     vk::pipeline::BoundTextures() { return false; }
+uint32_t vk::pipeline::BoundPixelTextures() { return 0; }
+uint32_t vk::pipeline::BoundVertexTextures() { return 0; }
 void     vk::pipeline::ArenaHasShadow(bool) {}
 bool     vk::pipeline::MirrorClampToEdge() { return false; }
 void     vk::pipeline::NoteFallback(const char*) {}
@@ -170,6 +173,8 @@ namespace
         bool uniformVertexConstants = false;
         bool vertexTexels = false;
         bool pixelTexels = false;
+        bool boundTextures = false;
+        uint32_t boundPixelTextures = 0, boundVertexTextures = 0;
         bool arenaShadow = false;
         // VK_KHR_sampler_mirror_clamp_to_edge is enabled: without it a sampler
         // may not be made with that address mode.
@@ -585,13 +590,11 @@ bool vk::pipeline::CreateDevice(void* physicalDevice, uint32_t family,
         constexpr uint32_t kTextures = bindings::kImageCount + bindings::kSamplerCount;
         constexpr uint32_t kArenaViews = 2;
         constexpr uint32_t kStageResources = bindings::kImageCount + kArenaViews + 1;
-        const char* missing =
-            properties.apiVersion < VK_API_VERSION_1_1 ? "Vulkan 1.1"
-            : !indexing.descriptorBindingSampledImageUpdateAfterBind ||
+        const char* lacks =
+            !indexing.descriptorBindingSampledImageUpdateAfterBind ||
               !indexing.descriptorBindingPartiallyBound ||
               !indexing.descriptorBindingUpdateUnusedWhilePending ? "descriptor indexing"
             : !supported.shaderSampledImageArrayDynamicIndexing ? "dynamically indexed textures"
-            : !drawParameters.shaderDrawParameters ? "shader draw parameters"
             : !indexing.shaderSampledImageArrayNonUniformIndexing ? "non-uniformly indexed textures"
             : limits.maxPerStageDescriptorUpdateAfterBindSampledImages < bindings::kImageCount ||
               limits.maxDescriptorSetUpdateAfterBindSampledImages < bindings::kImageCount ||
@@ -602,6 +605,32 @@ bool vk::pipeline::CreateDevice(void* physicalDevice, uint32_t family,
               limits.maxPerStageUpdateAfterBindResources < kStageResources ||
               limits.maxUpdateAfterBindDescriptorsInAllPools < kTextures
                 ? "room for every texture in one set"
+            : nullptr;
+        // Without it a draw's textures are a set of its own (bindings.h):
+        // every phone's driver has that, a Mali before the Valhall ones and a
+        // PowerVR Rogue among them, and the Adreno 6xx's own. The pixel
+        // shader's have to fit a stage's samplers, of which the least a
+        // device may have is sixteen, beside nothing else that is one.
+        const VkPhysicalDeviceLimits& most = properties.limits;
+        g.boundTextures = lacks || env::Flag("MW2_BOUND_TEXTURES");
+        g.boundVertexTextures = bindings::kBoundMostVertexTextures;
+        g.boundPixelTextures =
+            std::min({ bindings::kTextureSlots, most.maxPerStageDescriptorSamplers,
+                       most.maxPerStageDescriptorSampledImages,
+                       most.maxDescriptorSetSamplers - g.boundVertexTextures,
+                       most.maxDescriptorSetSampledImages - g.boundVertexTextures - 2,
+                       most.maxPerStageResources - 8 });
+        if (g.boundTextures)
+        {
+            LOGI("vulkan: %s: a draw's textures are a set of its own, %u of a pixel shader's and %u of a vertex"
+                 " shader's at most", lacks ? lacks : "MW2_BOUND_TEXTURES", g.boundPixelTextures, g.boundVertexTextures);
+            NoteFallback(lacks ? "a set of textures a draw (no descriptor indexing)"
+                               : "a set of textures a draw (MW2_BOUND_TEXTURES)");
+        }
+        const char* missing =
+            properties.apiVersion < VK_API_VERSION_1_1 ? "Vulkan 1.1"
+            : !drawParameters.shaderDrawParameters ? "shader draw parameters"
+            : g.boundTextures && g.boundPixelTextures < 16 ? "sixteen textures a pixel shader"
             : properties.limits.maxVertexOutputComponents < 4 * (bindings::kRecordLocation + 1) ||
               properties.limits.maxFragmentInputComponents < 4 * (bindings::kRecordLocation + 1)
                 ? "seventeen interpolators"
@@ -632,7 +661,9 @@ bool vk::pipeline::CreateDevice(void* physicalDevice, uint32_t family,
         // otherwise where the device has the ballot, to compare the two on one.
         constexpr uint32_t kQualcomm = 0x5143, kArm = 0x13B5;
         const char* records = env::Text("MW2_PIXEL_RECORDS");
-        g.subgroupPixelRecords = ballot && (records ? std::strcmp(records, "subgroup") == 0
+        // A draw's own textures are not indexed, and the record is then a
+        // pixel's with nothing lost by it.
+        g.subgroupPixelRecords = !g.boundTextures && ballot && (records ? std::strcmp(records, "subgroup") == 0
                                                     : properties.vendorID != kArm);
         LOGI("vulkan: subgroups of %u, stages 0x%X, operations 0x%X, size control %s: a pixel shader %s",
              subgroup.subgroupSize, subgroup.supportedStages, subgroup.supportedOperations,
@@ -640,6 +671,7 @@ bool vk::pipeline::CreateDevice(void* physicalDevice, uint32_t family,
              DeviceHasExtension(physical, VK_EXT_SUBGROUP_SIZE_CONTROL_EXTENSION_NAME) ? "yes" : "no",
              g.subgroupPixelRecords
                  ? "runs once for each draw record its subgroup holds"
+                 : g.boundTextures ? "reads its own draw record, and its draw's textures by name"
                  : !ballot ? "reads its own draw record and indexes textures non-uniformly (no subgroup ballot"
                              " in the fragment stage)"
                  : records ? "reads its own draw record and indexes textures non-uniformly (MW2_PIXEL_RECORDS)"
@@ -684,7 +716,7 @@ bool vk::pipeline::CreateDevice(void* physicalDevice, uint32_t family,
                                               : driver.driverID == VK_DRIVER_ID_MESA_NVK) &&
             properties.limits.maxUniformBufferRange >= bindings::kVertexWindow * 16 &&
             properties.limits.maxDescriptorSetUniformBuffersDynamic >= 2 &&
-            limits.maxDescriptorSetUpdateAfterBindUniformBuffersDynamic >= 2 &&
+            (g.boundTextures || limits.maxDescriptorSetUpdateAfterBindUniformBuffersDynamic >= 2) &&
             properties.limits.maxPerStageDescriptorUniformBuffers >= 2;
         if (g.uniformVertexConstants)
         {
@@ -705,8 +737,7 @@ bool vk::pipeline::CreateDevice(void* physicalDevice, uint32_t family,
         // its pixel constants a uniform block already, went from 87 to 44 ms
         // of GPU a frame with both, the scene from 57 to 25 and the sun's
         // shadow from 9 to 4 -- 12 frames a second to 23.
-        // Nothing else has been measured -- not Qualcomm's own driver for
-        // the same chips -- so the rest keep the storage buffer unless
+        // Nothing else has been measured, so the rest keep the storage buffer unless
         // MW2_VERTEX_TEXELS=1 says otherwise. A view has to reach a slot's
         // share of the arena, which is at most 512 MB, 32 million texels,
         // and the two count against a stage's sampled images and resources
@@ -714,9 +745,11 @@ bool vk::pipeline::CreateDevice(void* physicalDevice, uint32_t family,
         {
             constexpr uint32_t kTexelViews = 2;
             bool can = properties.limits.maxTexelBufferElements >= (512u << 20) / 16 &&
-                       limits.maxPerStageDescriptorUpdateAfterBindSampledImages >= bindings::kImageCount + kTexelViews &&
+                       (g.boundTextures
+                            ? most.maxPerStageDescriptorSampledImages >= g.boundPixelTextures + kTexelViews
+                            : (limits.maxPerStageDescriptorUpdateAfterBindSampledImages >= bindings::kImageCount + kTexelViews &&
                        limits.maxDescriptorSetUpdateAfterBindSampledImages >= bindings::kImageCount + kTexelViews &&
-                       limits.maxPerStageUpdateAfterBindResources >= kStageResources + kTexelViews;
+                       limits.maxPerStageUpdateAfterBindResources >= kStageResources + kTexelViews));
             for (VkFormat format : { VK_FORMAT_R32G32B32A32_SFLOAT, VK_FORMAT_R32G32B32A32_UINT })
             {
                 VkFormatProperties texels{};
@@ -724,7 +757,10 @@ bool vk::pipeline::CreateDevice(void* physicalDevice, uint32_t family,
                 can = can && (texels.bufferFeatures & VK_FORMAT_FEATURE_UNIFORM_TEXEL_BUFFER_BIT);
             }
             const bool measured = driver.driverID == VK_DRIVER_ID_MESA_TURNIP ||
-                                  driver.driverID == VK_DRIVER_ID_MESA_NVK;
+                                  driver.driverID == VK_DRIVER_ID_MESA_NVK ||
+                                  // Qualcomm's own, where each draw has its textures bound (an Adreno 610
+                                  // with 512.502: 68 to 60 ms of GPU a frame in Advanced Warfare's pod).
+                                  (g.boundTextures && properties.vendorID == 0x5143);
             g.vertexTexels = can && (env::Text("MW2_VERTEX_TEXELS") ? env::Flag("MW2_VERTEX_TEXELS") : measured);
             if (g.vertexTexels)
                 LOGI("vulkan: vertex shaders read the arena as texels: a vec4, a draw table entry, vertex data");
@@ -737,13 +773,15 @@ bool vk::pipeline::CreateDevice(void* physicalDevice, uint32_t family,
                 LOGI("vulkan: pixel shaders read the arena as texels: the alpha test, and a texel of the record"
                      " for each texture");
         }
-        enabled.shaderSampledImageArrayDynamicIndexing = VK_TRUE;
+        // What it does not use is not asked for: a device without it refuses.
+        const VkBool32 indexed = g.boundTextures ? VK_FALSE : VK_TRUE;
+        enabled.shaderSampledImageArrayDynamicIndexing = indexed;
         indexing = VkPhysicalDeviceDescriptorIndexingFeatures{
             VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_INDEXING_FEATURES };
-        indexing.descriptorBindingSampledImageUpdateAfterBind = VK_TRUE;
-        indexing.descriptorBindingPartiallyBound = VK_TRUE;
-        indexing.descriptorBindingUpdateUnusedWhilePending = VK_TRUE;
-        indexing.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
+        indexing.descriptorBindingSampledImageUpdateAfterBind = indexed;
+        indexing.descriptorBindingPartiallyBound = indexed;
+        indexing.descriptorBindingUpdateUnusedWhilePending = indexed;
+        indexing.shaderSampledImageArrayNonUniformIndexing = indexed;
         indexing.pNext = &drawParameters;
         drawParameters.shaderDrawParameters = VK_TRUE;
     }
@@ -1031,6 +1069,20 @@ namespace
         textureBindingFlags.bindingCount = 2;
         textureBindingFlags.pBindingFlags = textureFlags;
 
+        // Or the textures of one draw (bindings::kBoundVertexTextures). What
+        // a program does not sample is left unwritten.
+        std::vector<VkDescriptorSetLayoutBinding> drawn;
+        for (uint32_t i = 0; g.boundTextures && i < g.boundPixelTextures + g.boundVertexTextures; i++)
+        {
+            const bool pixel = i < g.boundPixelTextures;
+            VkDescriptorSetLayoutBinding one{};
+            one.binding = pixel ? i : bindings::kBoundVertexTextures + i - g.boundPixelTextures;
+            one.descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER;
+            one.descriptorCount = 1;
+            one.stageFlags = pixel ? VK_SHADER_STAGE_FRAGMENT_BIT : VK_SHADER_STAGE_VERTEX_BIT;
+            drawn.push_back(one);
+        }
+
         VkDescriptorSetLayoutBinding memory[6]{};
         for (uint32_t i = 0; i < 2; i++)
         {
@@ -1052,6 +1104,7 @@ namespace
         Set sets[3];
         sets[bindings::kConstantSet] = { nullptr, 0 };    // the constants are in the arena
         sets[bindings::kTextureSet] = { textures, 2 };
+        if (g.boundTextures) sets[bindings::kTextureSet] = { drawn.data(), uint32_t(drawn.size()) };
         // The uniform blocks are there or not, and the two texel views after
         // them, for the stages that read them.
         uint32_t memoryBindings = g.uniformVertexConstants ? 4 : g.uniformPixelConstants ? 3 : 2;
@@ -1071,7 +1124,7 @@ namespace
             VkDescriptorSetLayoutCreateInfo info{ VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO };
             info.bindingCount = sets[i].count;
             info.pBindings = sets[i].bindings;
-            if (i == bindings::kTextureSet)
+            if (i == bindings::kTextureSet && !g.boundTextures)
             {
                 info.flags = VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT;
                 info.pNext = &textureBindingFlags;
@@ -2814,6 +2867,9 @@ bool     vk::pipeline::HostOrderVertices()
 void     vk::pipeline::ArenaHasShadow(bool has) { g.arenaShadow = has; }
 bool     vk::pipeline::VertexTexels() { return g.vertexTexels; }
 bool     vk::pipeline::PixelTexels() { return g.pixelTexels; }
+bool     vk::pipeline::BoundTextures() { return g.boundTextures; }
+uint32_t vk::pipeline::BoundPixelTextures() { return g.boundPixelTextures; }
+uint32_t vk::pipeline::BoundVertexTextures() { return g.boundVertexTextures; }
 bool     vk::pipeline::MirrorClampToEdge() { return g.mirrorClamp; }
 void     vk::pipeline::NoteFallback(const char* what)
 {

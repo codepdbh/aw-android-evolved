@@ -701,7 +701,7 @@ namespace vk::renderer::detail
         target.format = VkFormat(key.format);
         target.guestFormat = guestFormat;
         target.samples = HostSamples(key.samples);
-        target.stretches = Stretches(target.format, key.depth);
+        target.stretches = (key.depth && SceneDepthKeptSmall()) || Stretches(target.format, key.depth);
         if (target.format == VK_FORMAT_UNDEFINED) { Skip("render target format"); return nullptr; }
 
         // TRANSFER_DST because targets are cleared with transfer commands --

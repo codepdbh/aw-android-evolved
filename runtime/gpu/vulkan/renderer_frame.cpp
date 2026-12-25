@@ -143,8 +143,10 @@ namespace vk::renderer::detail
                 LOGW("renderer: a frame's command buffer would not begin");
             const VkDescriptorSet sets[2] = { textures, memory };
             const uint32_t nowhere[2] = { 0, 0 };
+            // A draw's own textures are bound with it (renderer_bound.cpp).
+            const uint32_t own = vk::pipeline::BoundTextures() ? 1 : 0;
             vkCmdBindDescriptorSets(command, VK_PIPELINE_BIND_POINT_GRAPHICS, layout,
-                                    bindings::kTextureSet, 2, sets, dynamicOffsets, nowhere);
+                                    bindings::kTextureSet + own, 2 - own, sets + own, dynamicOffsets, nowhere);
         }
 
         void EndRecordedPass(VkCommandBuffer command)
@@ -266,6 +268,7 @@ namespace vk::renderer::detail
         ExperimentFrame();
         g.arenaUsed = 0;
         BeginKeptVertices();
+        BeginBoundTextures();
         BeginIndexCache();
         g.indexStream = g.tableStream = {};
         g.drawTableOpen = false;

@@ -13,7 +13,9 @@
 
 #include <vulkan/vulkan.h>
 
+#include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -606,8 +608,57 @@ void DecodingIntoTheSameObjectReusesTheBuffer()
     Check(matches, "a smaller decode into a reused buffer is still right: " + why);
 }
 
+// The formats an Adreno 5xx does not sample, in ones it does.
+static void WideFormatsAreWritten()
+{
+    const auto of = [](std::vector<uint16_t> values, uint32_t channels, uint32_t width) {
+        gpu::TextureData data;
+        data.ok = true;
+        data.width = data.blocksWide = width;
+        data.height = data.blocksHigh = uint32_t(values.size() / channels / width);
+        data.bytesPerBlock = 2 * channels;
+        data.bytes.resize(values.size() * 2);
+        std::memcpy(data.bytes.data(), values.data(), data.bytes.size());
+        return data;
+    };
+    gpu::TextureData dst;
+    int format = 0;
+    Check(vk::bc::Decompress(of({ 0xF05A, 0x1234 }, 1, 2), 15, dst, format) && format == VK_FORMAT_R8G8B8A8_UNORM &&
+              dst.bytes == std::vector<uint8_t>({ 0xFF, 0, 0x55, 0xAA, 0x11, 0x22, 0x33, 0x44 }),
+          "4_4_4_4 is eight bits a channel, red from the top");
+    const auto value = [](uint16_t half) {
+        const int exponent = half >> 10;
+        const double mantissa = half & 1023;
+        return exponent ? (1.0 + mantissa / 1024.0) * std::pow(2.0, exponent - 15) : mantissa * std::pow(2.0, -24);
+    };
+    std::vector<uint16_t> all(65536);
+    for (uint32_t i = 0; i < 65536; i++) all[i] = uint16_t(i);
+    Check(vk::bc::Decompress(of(all, 1, 256), 24, dst, format) && format == VK_FORMAT_R16_SFLOAT &&
+              dst.bytes.size() == 131072, "16 is a half float");
+    bool near = true, rising = true;
+    uint16_t last = 0;
+    for (uint32_t i = 0; i < 65536; i++)
+    {
+        uint16_t half;
+        std::memcpy(&half, dst.bytes.data() + 2 * i, 2);
+        near = near && std::fabs(value(half) - i / 65535.0) <= std::max(i / 65535.0 / 2047.0, 3.1e-8);
+        rising = rising && half >= last;
+        last = half;
+    }
+    Check(near, "every sixteen-bit value is the nearest half float to it");
+    Check(rising && last == 0x3C00, "they rise, and the last is one");
+    Check(vk::bc::Decompress(of({ 0, 0xFFFF, 0xFFFF, 0 }, 4, 1), 26, dst, format) &&
+              format == VK_FORMAT_R16G16B16A16_SFLOAT &&
+              dst.bytes == std::vector<uint8_t>({ 0, 0, 0, 0x3C, 0, 0x3C, 0, 0 }),
+          "16_16_16_16 keeps its channels' places");
+    gpu::TextureData bad = of({ 1, 2 }, 1, 2);
+    bad.bytesPerBlock = 4;
+    Check(!vk::bc::Decompress(bad, 24, dst, format), "a block of another size is refused");
+}
+
 int main()
 {
+    WideFormatsAreWritten();
     RandomBlocksMatchTheReference();
     Bc1ThreeColorModeIsTransparent();
     Bc2AlwaysHasFourColors();

@@ -150,6 +150,29 @@ namespace
     // told apart from a driver one.
     bool DecodeInSoftware(uint32_t xenosFormat)
     {
+        if (vk::bc::Widens(xenosFormat))
+        {
+            // The four of them, asked once: bit 0 is 4_4_4_4, 1 to 3 are 24 to 26.
+            static const uint32_t unsampled = [] {
+                if (env::Flag("MW2_WIDEN_TEXTURES")) return 15u;
+                uint32_t bits = 0;
+                for (uint32_t format : { 15u, 24u, 25u, 26u })
+                {
+                    VkFormatProperties properties{};
+                    vkGetPhysicalDeviceFormatProperties(VkPhysicalDevice(vk::pipeline::PhysicalDevice()), VkFormat(vk::formats::VulkanFormatFor(format)),
+                                                        &properties);
+                    constexpr VkFormatFeatureFlags kWanted =
+                        VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT | VK_FORMAT_FEATURE_SAMPLED_IMAGE_FILTER_LINEAR_BIT;
+                    if ((properties.optimalTilingFeatures & kWanted) != kWanted)
+                        bits |= 1u << (format == 15 ? 0 : format - 23);
+                }
+                if (bits) LOGI("textures: written in another format, the device sampling not all of their own:%s%s%s%s",
+                               bits & 1 ? " 4_4_4_4" : "", bits & 2 ? " 16" : "", bits & 4 ? " 16_16" : "",
+                               bits & 8 ? " 16_16_16_16" : "");
+                return bits;
+            }();
+            return unsampled >> (xenosFormat == 15 ? 0 : xenosFormat - 23) & 1;
+        }
         if (!vk::bc::IsBCFormat(xenosFormat)) return false;
         static const bool force = env::Flag("MW2_FORCE_BC_DECOMPRESS");
         if (force) return true;
@@ -347,6 +370,10 @@ namespace
         // sampler at its slot (bindings.h).
         VkDescriptorPool bindlessPool = VK_NULL_HANDLE;
         VkDescriptorSet bindless = VK_NULL_HANDLE;
+        // Where there is no such set (vk::pipeline::BoundTextures), what each
+        // of its places would hold: a draw's own set is written from these.
+        std::vector<VkImageView> placedViews;
+        std::vector<VkSampler> placedSamplers;
 
         uint64_t frame = 0;
         uint64_t refreshed = 0, resigned = 0, invalidatedByWrites = 0;
@@ -1156,6 +1183,12 @@ namespace
     // The bindless set's entry at `element`: `view`.
     void WriteView(uint32_t element, VkImageView view)
     {
+        if (vk::pipeline::BoundTextures())
+        {
+            if (element >= g.placedViews.size()) g.placedViews.resize(size_t(element) + 1024);
+            g.placedViews[element] = view;
+            return;
+        }
         VkDescriptorImageInfo info{ VK_NULL_HANDLE, view, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL };
         VkWriteDescriptorSet write{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
         write.dstSet = g.bindless;
@@ -1225,6 +1258,12 @@ namespace
 
         VkSampler sampler = VK_NULL_HANDLE;
         if (vkCreateSampler(g.device, &info, nullptr, &sampler) != VK_SUCCESS) return {};
+        if (vk::pipeline::BoundTextures())
+        {
+            if (slot >= g.placedSamplers.size()) g.placedSamplers.resize(size_t(slot) + 1);
+            g.placedSamplers[slot] = sampler;
+            return g.samplers[key] = { sampler, slot };
+        }
         VkDescriptorImageInfo image{ sampler, VK_NULL_HANDLE, VK_IMAGE_LAYOUT_UNDEFINED };
         VkWriteDescriptorSet write{ VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET };
         write.dstSet = g.bindless;
@@ -1702,7 +1741,7 @@ bool vk::textures::Initialise()
         }
     }
 
-    if (!MakeBindlessSet())
+    if (!vk::pipeline::BoundTextures() && !MakeBindlessSet())
     {
         LOGW("textures: no descriptor set for the textures");
         Shutdown();
@@ -1757,6 +1796,8 @@ void vk::textures::Shutdown()
     if (g.bindlessPool) vkDestroyDescriptorPool(g.device, g.bindlessPool, nullptr);
     g.bindlessPool = VK_NULL_HANDLE;
     g.bindless = VK_NULL_HANDLE;
+    g.placedViews.clear();
+    g.placedSamplers.clear();
     vk::imagememory::Shutdown(g.device);
     g.open = nullptr;
     for (UploadSlot& slot : g.uploadSlots)
@@ -3864,6 +3905,14 @@ uint32_t vk::textures::Handle(uint64_t id, uint8_t kind, const float** perTexel)
 }
 
 void* vk::textures::Set() { return g.bindless; }
+
+void vk::textures::Placed(uint32_t handle, void*& view, void*& sampler)
+{
+    const uint32_t element = handle & ((1u << vk::bindings::kHandleImageBits) - 1);
+    const uint32_t slot = handle >> vk::bindings::kHandleImageBits;
+    view = element < g.placedViews.size() ? g.placedViews[element] : VK_NULL_HANDLE;
+    sampler = slot < g.placedSamplers.size() ? g.placedSamplers[slot] : VK_NULL_HANDLE;
+}
 
 bool vk::textures::Readback(uint64_t id, std::vector<uint8_t>& bytes, const char** error)
 {

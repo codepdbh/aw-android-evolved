@@ -109,6 +109,9 @@ namespace vk::textures
     uint32_t Handle(uint64_t id, uint8_t kind, const float** perTexel = nullptr);
     // Set 1, a VkDescriptorSet: bound once a command buffer.
     void* Set();
+    // The image view and the sampler a handle names (Handle), where a draw's
+    // textures are a set of its own (vk::pipeline::BoundTextures).
+    void Placed(uint32_t handle, void*& view, void*& sampler);
 
     bool Readback(uint64_t id, std::vector<uint8_t>& bytes, const char** error);
 

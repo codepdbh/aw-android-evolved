@@ -807,7 +807,7 @@ size and the renderer draws into a part of them, from the first pixel:
 - **Which surfaces.** Those as wide in EDRAM as the scene (its width rounded
   up to 80 samples: 880 for 832x480, where the frame's are 1280), drawn at
   one sample and at the title's own size (`MW2_SCALE` off), of a format the
-  device can stretch (a blit; filtered, for colour). A pass on one has its
+  device can stretch (a blit; filtered, for colour; a depth image that cannot be blitted into is kept small, below). A pass on one has its
   viewport and scissor taken to the part (`ToDrawnScene`), its depth
   surface's with it; a surface remembers the part its contents were last
   drawn in.
@@ -819,6 +819,16 @@ size and the renderer draws into a part of them, from the first pixel:
   depth -- know nothing of it. A rectangle that reaches the scene's edge
   stops a pixel short of the part's: the filter reads a pixel past where it
   is told to, and what lies past the part is an older frame's.
+- **The scene's depth kept small** (December 2026, `SceneDepthKeptSmall`).
+  Qualcomm's own driver and the newer PowerVR ones cannot blit into a depth
+  image (`VK_FORMAT_FEATURE_BLIT_DST_BIT`), and the scene there was drawn
+  whole whatever the log said its share was. The whole scene's depth is now
+  copied out as it is into a copy of the part's own size: a fetch's
+  coordinates run over the whole image, so they find the same place. On an
+  Adreno 610 with 512.502, Advanced Warfare's pod went from 17 to 35 frames
+  a second. A title that resolves a part of that depth gives the scene its
+  whole size back for the run, and the log says so.
+  `MW2_SCENE_DEPTH_SMALL=1` or `0` asks for it, or not, on any device.
 - **The frame**, with the HUD and the menus, is another surface and keeps
   its pixels.
 - **Occlusion counts** of a pass drawn smaller are divided by the share of
@@ -1370,7 +1380,9 @@ and 4,096 samplers in one set (counted, with set 2's two storage buffers and
 the colour target, against each per-stage, per-set and pool limit as the
 specification sums it), shader
 draw parameters, non-uniform indexing of sampled images and seventeen
-interpolators. A device without one says which at the start. Subgroup ballot
+interpolators. A device without one says which at the start. Without the
+descriptor indexing or the room, each draw has its textures bound instead
+([shaders.md](shaders.md#a-draws-own-textures)). Subgroup ballot
 in the fragment stage is used where there is one; a device without it reads
 a draw's record a pixel at a time
 ([shaders.md](shaders.md#the-module-interface)).

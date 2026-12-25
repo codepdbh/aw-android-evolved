@@ -39,6 +39,8 @@ IMAGE_COUNT = 65536
 SAMPLER_COUNT = 4096
 RECORD_LOCATION = 16
 PIXEL_CONSTANT_BYTES = 256 * 16
+TEXTURE_SLOTS = 32
+VERTEX_TEXTURES = 4        # kBoundMostVertexTextures
 # renderer_state.h, guest_memory.h
 ARENA_WANTED = 512 << 20
 ARENA_LEAST = 32 << 20
@@ -203,29 +205,20 @@ def walk(report):
     w.prefer("pipelineCreationCacheControl", bool(r.feature("pipelineCreationCacheControl")),
              "the pipeline cache is several files under a budget", "the pipeline cache is one file")
 
+    # Every texture in one set, or, where any of this is missing, the
+    # textures of one draw in a set of their own (BoundTextures).
+    lacks = []
     indexing = [r.feature("descriptorBindingSampledImageUpdateAfterBind"),
                 r.feature("descriptorBindingPartiallyBound"),
                 r.feature("descriptorBindingUpdateUnusedWhilePending")]
     if any(have is None for have in indexing) and not core12 and not r.extension("VK_EXT_descriptor_indexing"):
         indexing = [False]      # no extension and no core: the feature query answers no
-    w.need("descriptor indexing (update after bind, partially bound, update unused while pending)",
-           None if any(have is None for have in indexing) else all(indexing), "all three",
-           "the device lacks descriptor indexing, which the renderer needs")
-    w.need("shaderSampledImageArrayDynamicIndexing", r.feature("shaderSampledImageArrayDynamicIndexing"),
-           "yes", "the device lacks dynamically indexed textures, which the renderer needs")
-    parameters = r.feature("shaderDrawParameters")
-    if parameters is None and r.extension("VK_KHR_shader_draw_parameters"):
-        # A 1.1 report made before the site read the core 1.1 features: the
-        # extension is the same feature under its first name.
-        w.add("PASS", "shaderDrawParameters", "VK_KHR_shader_draw_parameters is offered (the feature is not in the report)")
-    else:
-        w.need("shaderDrawParameters", parameters, "yes",
-               "the device lacks shader draw parameters, which the renderer needs")
-    nonuniform = r.feature("shaderSampledImageArrayNonUniformIndexing")
-    if nonuniform is None and not core12 and not r.extension("VK_EXT_descriptor_indexing"):
-        nonuniform = False
-    w.need("shaderSampledImageArrayNonUniformIndexing", nonuniform, "yes",
-           "the device lacks non-uniformly indexed textures, which the renderer needs")
+    if not all(indexing):
+        lacks.append("descriptor indexing")
+    if not r.feature("shaderSampledImageArrayDynamicIndexing"):
+        lacks.append("dynamically indexed textures")
+    if not r.feature("shaderSampledImageArrayNonUniformIndexing"):
+        lacks.append("non-uniformly indexed textures")
     for name, floor in [("maxPerStageDescriptorUpdateAfterBindSampledImages", IMAGE_COUNT),
                         ("maxDescriptorSetUpdateAfterBindSampledImages", IMAGE_COUNT),
                         ("maxPerStageDescriptorUpdateAfterBindSamplers", SAMPLER_COUNT),
@@ -234,7 +227,28 @@ def walk(report):
                         ("maxDescriptorSetUpdateAfterBindStorageBuffers", 2),
                         ("maxPerStageUpdateAfterBindResources", IMAGE_COUNT + 2 + 1),
                         ("maxUpdateAfterBindDescriptorsInAllPools", IMAGE_COUNT + SAMPLER_COUNT)]:
-        w.at_least("room for every texture in one set", name, floor)
+        if (r.property(name) or 0) < floor and "descriptor indexing" not in lacks:
+            lacks.append(f"room for every texture in one set ({name} {r.property(name)})")
+    bound = bool(lacks)
+    w.prefer("every texture in one set", not bound, "bound once a command buffer",
+             "a draw's textures are a set of its own, for want of " + ", ".join(lacks))
+    if bound:
+        most = [r.property("maxPerStageDescriptorSamplers"),
+                r.property("maxPerStageDescriptorSampledImages") or 0,
+                (r.property("maxDescriptorSetSamplers") or 0) - VERTEX_TEXTURES,
+                (r.property("maxDescriptorSetSampledImages") or 0) - VERTEX_TEXTURES - 2,
+                (r.property("maxPerStageResources") or 0) - 8, TEXTURE_SLOTS]
+        w.need("sixteen textures a pixel shader", None if most[0] is None else min(most) >= 16,
+               f"{min(m for m in most if m is not None)}", "the device lacks sixteen textures a pixel shader, which the"
+               " renderer needs")
+    parameters = r.feature("shaderDrawParameters")
+    if parameters is None and r.extension("VK_KHR_shader_draw_parameters"):
+        # A 1.1 report made before the site read the core 1.1 features: the
+        # extension is the same feature under its first name.
+        w.add("PASS", "shaderDrawParameters", "VK_KHR_shader_draw_parameters is offered (the feature is not in the report)")
+    else:
+        w.need("shaderDrawParameters", parameters, "yes",
+               "the device lacks shader draw parameters, which the renderer needs")
     for name in ("maxVertexOutputComponents", "maxFragmentInputComponents"):
         w.at_least("seventeen interpolators", name, 4 * (RECORD_LOCATION + 1))
 
@@ -245,6 +259,10 @@ def walk(report):
         w.add("UNKNOWN", "subgroup ballot in the fragment stage",
               "not in the report; without it: a pixel shader reads its own draw record and indexes textures"
               " non-uniformly, float constants in a uniform block")
+    elif bound:
+        ballot = False
+        w.add("FALLBACK", "subgroup ballot in the fragment stage",
+              "not used: a pixel shader reads its own draw record, and its draw's textures by name")
     else:
         ballot = "VK_SHADER_STAGE_FRAGMENT_BIT" in stages and "VK_SUBGROUP_FEATURE_BALLOT_BIT" in operations
         if ballot and r.vendor == VENDOR_ARM:

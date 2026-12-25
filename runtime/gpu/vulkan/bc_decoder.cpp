@@ -1,6 +1,7 @@
 #include "bc_decoder.h"
 #include <vulkan/vulkan.h>
 #include <algorithm>
+#include <bit>
 #include <cstring>
 #include <vector>
 
@@ -126,9 +127,107 @@ namespace vk::bc
         }
     }
 
+    bool Widens(uint32_t xenosFormat)
+    {
+        return xenosFormat == 15 || (xenosFormat >= 24 && xenosFormat <= 26);
+    }
+
+    namespace
+    {
+        // A value of 0 to 65535 out of 65535 as a half float, to the nearest.
+        uint16_t HalfOf(uint16_t value)
+        {
+            if (!value) return 0;
+            const uint32_t bits = std::bit_cast<uint32_t>(float(value) * (1.0f / 65535.0f));
+            const int exponent = int(bits >> 23) - 127 + 15;   // 1/65535 is 2^-16: at least -1
+            const uint32_t mantissa = (bits & 0x7FFFFFu) | 0x800000u;
+            if (exponent <= 0)
+            {
+                const uint32_t shift = uint32_t(14 - exponent);
+                return uint16_t((mantissa + (1u << (shift - 1))) >> shift);
+            }
+            // A carry out of the mantissa is the next exponent, as it should be.
+            return uint16_t((uint32_t(exponent - 1) << 10) + ((mantissa + 0x1000u) >> 13));
+        }
+
+        bool Widen(const gpu::TextureData& src, uint32_t xenosFormat, gpu::TextureData& dst, int& outVulkanFormat)
+        {
+            const uint32_t channels = xenosFormat == 15 ? 1 : 1u << (xenosFormat - 24);
+            const uint32_t from = 2 * channels, to = xenosFormat == 15 ? 4 : from;
+            outVulkanFormat = xenosFormat == 15   ? VK_FORMAT_R8G8B8A8_UNORM
+                              : xenosFormat == 24 ? VK_FORMAT_R16_SFLOAT
+                              : xenosFormat == 25 ? VK_FORMAT_R16G16_SFLOAT
+                                                  : VK_FORMAT_R16G16B16A16_SFLOAT;
+            const auto fail = [&](const char* why) {
+                dst.ok = false;
+                dst.error = why;
+                return false;
+            };
+            if (src.bytesPerBlock != from) return fail("invalid block size in texture decoding");
+            dst.ok = true;
+            dst.error = nullptr;
+            dst.width = src.width;
+            dst.height = src.height;
+            dst.blocksWide = src.blocksWide;
+            dst.blocksHigh = src.blocksHigh;
+            dst.bytesPerBlock = to;
+            dst.layers = src.layers;
+            dst.volume = src.volume;
+            dst.expanded = true;
+            dst.minLevel = src.minLevel;
+            dst.levels = src.levels;
+            if (dst.levels.empty())
+            {
+                gpu::TextureData::Level level{};
+                level.width = src.width;
+                level.height = src.height;
+                level.blocksWide = src.blocksWide;
+                level.blocksHigh = src.blocksHigh;
+                level.layers = src.layers;
+                level.size = src.bytes.size();
+                dst.levels.push_back(level);
+            }
+            size_t total = 0;
+            for (const gpu::TextureData::Level& level : dst.levels)
+            {
+                if (level.offset > src.bytes.size() || level.size > src.bytes.size() - level.offset)
+                    return fail("incomplete texture data");
+                total = ((total + 15) & ~size_t(15)) + level.size / from * to;
+            }
+            if (total > 0x40000000u) return fail("texture dimensions exceed maximum supported size");
+            dst.bytes.resize(total);
+            // Every texel stays where it was among its level's.
+            size_t end = 0;
+            for (gpu::TextureData::Level& level : dst.levels)
+            {
+                const size_t at = (end + 15) & ~size_t(15), values = level.size / from * channels;
+                const uint8_t* const in = src.bytes.data() + level.offset;
+                uint8_t* const out = dst.bytes.data() + at;
+                for (size_t i = 0; i < values; i++)
+                {
+                    uint16_t value;
+                    std::memcpy(&value, in + 2 * i, 2);
+                    if (xenosFormat == 15)
+                    {
+                        // Red in the top four bits, as VK_FORMAT_R4G4B4A4_UNORM_PACK16 has it.
+                        for (uint32_t c = 0; c < 4; c++) out[4 * i + c] = uint8_t(((value >> (12 - 4 * c)) & 15) * 17);
+                        continue;
+                    }
+                    const uint16_t half = HalfOf(value);
+                    std::memcpy(out + 2 * i, &half, 2);
+                }
+                level.offset = at;
+                level.size = level.size / from * to;
+                end = at + level.size;
+            }
+            return true;
+        }
+    }
+
     bool Decompress(const gpu::TextureData& src, uint32_t xenosFormat,
                     gpu::TextureData& dst, int& outVulkanFormat)
     {
+        if (Widens(xenosFormat)) return Widen(src, xenosFormat, dst, outVulkanFormat);
         if (!IsBCFormat(xenosFormat)) return false;
 
         uint32_t bpp = 4;

@@ -434,6 +434,28 @@ or, where the pixel shaders read the arena as texels, from 20 on:
   across kinds, so one array of 65536 serves them all where one of each kind
   would leave two thirds of the descriptors unreachable.
 
+### A draw's own textures
+
+A device without descriptor indexing, or without room for 65,536 images in a
+set (every Mali before Valhall, PowerVR Rogue, Qualcomm's drivers of 2019 to
+2021), has set 1 made another way (`runtime/gpu/vulkan/renderer_bound.cpp`,
+`vk::pipeline::BoundTextures`): the combined image samplers of one draw,
+
+```
+set 1  bindings 0..N-1   the pixel shader's, N the device's limit, 16 to 32
+       bindings 32..35   the vertex shader's
+```
+
+each binding one of the slots the shader samples, in the slots' order, and
+the type its kind declares. The translator writes that module where
+`shader::Textures::Bound` is asked, and the draw's record holds no texture
+words. The sets are made in a pool a frame slot, found again within the frame
+by the views and samplers in them (about 150 a frame in Advanced Warfare's
+opening), and the pool is reset whole once the slot's frame is done. Two draws
+that name different textures are not joined into one.
+`tests/shader_forms_test.cpp` builds every form of its shaders this third way.
+`MW2_BOUND_TEXTURES=1` asks for it on any device.
+
 ## Translation
 
 ### Control flow
